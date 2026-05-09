@@ -1,0 +1,81 @@
+ecode,name,status
+E100,Curcumin/Turmeric,doubtful
+E101,Riboflavin (Vitamin B2),doubtful
+E102,Tartrazine,doubtful
+E104,,doubtful
+E110,Sunset Yellow FCF / Orange Yellow S,doubtful
+E120,Cochineal / Carminic Acid,haram
+E122,Carmoisine / Azorubine,doubtful
+E123,Amaranth,doubtful
+E124,Ponceau 4R / Cochineal Red A,doubtful
+E127,Erythrosine BS,doubtful
+E131,Patent Blue V,doubtful
+E132,Indigo Carmine / Idigotine,doubtful
+E140,Chlorophyll,halal
+E141,Copper Complex of Chlorophyll,halal
+E142,Green S / Acid Brilliant Green BS,doubtful
+E150(a-d),Caramel Color/with chemicals,halal
+E151,Black PN / Brilliant Black BN,doubtful
+E153,Carbon Black / Vegetable Carbon (Charcoal),doubtful
+E160a,"Alpha, Beta, Gamma",doubtful
+E160b,"Annatto, Bixin, Norbixin",halal
+E160c,Capsanthin / Capsorbin,doubtful
+E160d,Lycopene,doubtful
+E160e,Beta-apo-8-carotenal,doubtful
+E160f,Ethyl ester of Beta-apo-8-cartonoic acid,doubtful
+E161a,Flavoxanthin,doubtful
+E161b,Lutein,doubtful
+E161c,Cryptoxanthin,doubtful
+E161d,Rubixanthin,doubtful
+E161e,Violaxanthin,doubtful
+E161f,Rhodoxanthin,doubtful
+E161g,Canthaxanthin,doubtful
+E162,Beetroot Red / Betanin,doubtful
+E163,Anthocyanins,doubtful
+E170,Calcium Carbonate (Chalk),doubtful
+E171,Titanium Dioxide,halal
+E172,Iron Oxides and Hydroxides,halal
+E173,Aluminium,halal
+E174,Silver,halal
+E175,Gold,halal
+E180,Pigment Rubine / Lithol Rubine BK,doubtful
+E200,Sorbic Acid,halal
+E201,Soduim Sorbate,halal
+E202,Potassium Sorbate,halal
+E203,Calcium Sorbate,halal
+E210,Benzoic Acid,halal
+E211,Sodium Benzoate,halal
+E212,Potassium Benzoate,halal
+E213,Calcium Benzoate,doubtful
+E214,Ethyl 4-hydroxybenzoate,doubtful
+E215,"Ethyl 4-hydroxybenzoate, Sodium Salt",doubtful
+E216,Propyl 4-hydroxybenzoate,doubtful
+E217,"Propyl 4-hydroxybenzoate, Sodium Salt",doubtful
+E218,Methyl 4-hydroxybenzoate,doubtful
+E219,"Methyl 4-hydroxybenzoate, Sodium Salt",doubtful
+E220,Sulphur Dioxide,halal
+E221,Sodium Sulphite,halal
+E222,Sodium Hydrogen Sulphite,halal
+E223,Sodium Metabisulphite,halal
+E224,Potassium Metabisulphite,halal
+E226,Calcium Sulphite,halal
+E227,Calcium Hydrogen Sulphite,doubtful
+E230,Biphenyl / Diphenyl,doubtful
+E231,2-Hydroxybiphenyl,doubtful
+E232,Sodium Biphenyl-2-yl Oxide,doubtful
+E233,2-(Thiazol-4-yl) Benzimidazole,doubtful
+E239,Hexamine,halal
+E249,Potassium Nitrate,halal
+E250,Sodium Nitrite,halal
+E251,Sodium Nitrate,halal
+E252,Potassium Nitrate(Saltpetre),halal
+E260,Acetic Acid,halal
+E261,Potassium Acetate,halal
+E262,Potassium Hydrogen Diacetate,halal
+E263,Calcium Acetate,halal
+E270,Lactic Acid,doubtful
+E280,Propionic Acid,halal
+E281,Sodium Propionate,halal
+E282,Calcium Propionate,doubtful
+E283,Potassium Propionate,halal
+E290,Carbon Dioxide,halal
