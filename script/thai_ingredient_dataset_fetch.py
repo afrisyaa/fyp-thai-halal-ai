@@ -17,7 +17,7 @@ api_url = "https://world.openfoodfacts.org/api/v2/search"
 
 params = {
     "countries_tags": "en:thailand",
-    "page_size": 50,
+    "page_size": 200,
     "fields": "code,product_name"
 }
 
