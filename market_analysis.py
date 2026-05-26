@@ -1,9 +1,10 @@
 import pandas as pd
-from textblob import TextBlob
 import nltk
 from nltk.corpus import stopwords
 from nltk.tokenize import word_tokenize
 from collections import Counter
+from nltk.sentiment.vader import SentimentIntensityAnalyzer # Import VADER
+import math
 
 # Load datasets
 product_df = pd.read_csv('product.csv')
@@ -24,11 +25,15 @@ product_df['Current Price'] = (
 )
 product_df['Current Price'] = pd.to_numeric(product_df['Current Price'], errors='coerce')
 
+# Normalized total reviews
+max_reviews = product_df['Total Reviews'].max()
+product_df['Normalized Reviews'] = (product_df['Total Reviews'] / max_reviews) * 100
+
+# Normalized rating score
+product_df['Normalized Rating'] = (product_df['Rating Score'] / 5) * 100
+
 # Calculate demand score
-product_df['Demand Score'] = (
-    (product_df['Total Reviews'] * 0.5) +
-    ((product_df['Rating Score'] * 20) * 0.5)
-)
+product_df['Demand Score'] = ((product_df['Normalized Reviews'] * 0.75) + (product_df['Normalized Rating'] * 0.25))
 
 # Get the desired info for each food category
 category_metrics = product_df.groupby('Category Path').agg(
@@ -45,22 +50,25 @@ nltk.download('punkt', quiet=True)
 nltk.download('stopwords', quiet=True)
 nltk.download('averaged_perceptron_tagger', quiet=True) # Download for POS tagging
 nltk.download('averaged_perceptron_tagger_eng', quiet=True) # Download the specific tagger resource
-nltk.download('punkt_tab', quiet=True)
+nltk.download('vader_lexicon', quiet=True) # Download VADER lexicon
+nltk.download('punkt_tab', quiet=True) # Download for word_tokenize, as indicated by the error
 from nltk.tag import pos_tag # Import pos_tag
 
 stop_words = set(stopwords.words('english'))
 
-# Function to analyze sentiment (as previously defined)
+# Function to analyze sentiment using VADER
+sid = SentimentIntensityAnalyzer() # Initialize VADER outside the function for efficiency
+
 def get_sentiment(text):
-    analysis = TextBlob(str(text))
-    polarity = analysis.sentiment.polarity
-    if polarity > 0:
+    scores = sid.polarity_scores(str(text))
+    compound_score = scores['compound']
+    if compound_score >= 0.05: # VADER's typical threshold for positive
         return 'Positive'
-    elif polarity < 0:
+    elif compound_score <= -0.05: # VADER's typical threshold for negative
         return 'Negative'
     else:
         return 'Neutral'
-    
+
 # Get sentiment counts
 review_df['Sentiment'] = review_df['Review Content'].apply(get_sentiment)
 sentiment_count = review_df['Sentiment'].value_counts()
@@ -120,7 +128,7 @@ else:
 
 # PRICE SCORE (20%)
 category_name = selected_category_metrics['Category Path']
-max_price = selected_category_metrics['max_price']
+avg_price = selected_category_metrics['average_price']
 
 while True:
     try:
@@ -130,12 +138,10 @@ while True:
     except ValueError:
         print("Invalid input. Please enter a numerical value.")
 
-if max_price > 0:
-    percentage_of_max = (input_price / max_price) * 100
+if avg_price > 0:
+    price_score = (1 - (abs(input_price - avg_price) / avg_price)) * 100
 else:
-    percentage_of_max = 0.0 # Handle case where max_price is 0
-
-price_score = 100 - percentage_of_max
+    price_score = 0.0 # Handle case where max_price is 0
 
 # DISPLAY INFO
 print(f"\n===== ANALYSIS FOR {selected_category.upper()} ====")
@@ -150,20 +156,19 @@ print(f'Sentiment Score: {percentage_sentiment:.2f}%')
 market_score = (percentage_demand_score * 0.2) + (price_score * 0.2) + (rating_score * 0.2) + (percentage_sentiment * 0.2) + (competition_score * 0.2)
 print(f"\nMarketability Score: {market_score:.2f}%")
 
-# Recommendation
-print("\nRecommendation:")
 if market_score >= 75:
-    print("Suitable for Malaysian market. High potential.")
+    print("High potential in Malaysian market")
 elif market_score >= 50:
-    print("Suitable for Malaysian market. Moderate potential, some areas for improvement.")
+    print("Moderate potential in Malaysian market, need a few improvement in some areas.")
 else:
-    print("Consider re-evaluation for Malaysian market. Low potential or significant areas for improvement.")
+    print("Low potential in Malaysian market, need significant changes in some areas for improvement.")
 
 # Suggested price
 print("\nSuggested Pricing:")
-min_market_price = selected_category_metrics['min_price']
 avg_market_price = selected_category_metrics['average_price']
-print(f"RM{min_market_price:.2f} – RM{avg_market_price:.2f}")
+suggested_price_plus = avg_market_price * 1.25 # to keep within 75%
+suggested_price_minus = avg_market_price * 0.75
+print(f"RM{suggested_price_minus:.2f} – RM{suggested_price_plus:.2f}")
 
 # Common Words (Adjective)
 positive_reviews_category_filtered = review_df[
@@ -191,10 +196,12 @@ if not positive_reviews_category_filtered.empty:
 # Market Gap
 print(f"\nMarket Gap:")
 market_gap_suggestion = "Further analysis needed to identify specific market gaps."
-if 'spicy' in adjective_list and price_score >= 50:
-    market_gap_suggestion = "Affordable spicy snack."
+if 'creamy' in adjective_list and price_score >= 50:
+    market_gap_suggestion = "Focus on texture profiles."
+elif 'fresh' in adjective_list:
+    market_gap_suggestion = "Prioritize the freshness of the food."
 elif 'healthy' in adjective_list:
-    market_gap_suggestion = "Healthy snack options."
+    market_gap_suggestion = "Healthy food options."
 elif 'convenient' in adjective_list:
     market_gap_suggestion = "Convenient meal solutions."
 elif 'delicious' in adjective_list or 'tasty' in adjective_list:
