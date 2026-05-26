@@ -1,5 +1,4 @@
 import pandas as pd
-import matplotlib.pyplot as plt
 from textblob import TextBlob
 import nltk
 from nltk.corpus import stopwords
@@ -7,8 +6,15 @@ from nltk.tokenize import word_tokenize
 from collections import Counter
 
 # Load datasets
-product_df = pd.read_csv('product_lazada.csv')
-review_df = pd.read_csv('review_lazada.csv')
+product_df = pd.read_csv('product.csv')
+review_df = pd.read_csv('review.csv')
+
+# Drop duplicated products
+product_df.drop_duplicates(subset=['Product Title'], inplace=True)
+
+# Drop missing values
+product_df = product_df.dropna(subset=['Current Price'])
+review_df = review_df.dropna(subset=['Review Content'])
 
 # Remove RM symbol and convert to float
 product_df['Current Price'] = (
@@ -18,15 +24,31 @@ product_df['Current Price'] = (
 )
 product_df['Current Price'] = pd.to_numeric(product_df['Current Price'], errors='coerce')
 
-# Remove missing values
-product_df = product_df.dropna(subset=['Current Price'])
-review_df = review_df.dropna(subset=['Review Content'])
-
-# Calculate Demand Score (as previously defined)
+# Calculate demand score
 product_df['Demand Score'] = (
-    (product_df['Total Reviews'] * 0.6) +
-    ((product_df['Rating Score'] * 20) * 0.4)
+    (product_df['Total Reviews'] * 0.5) +
+    ((product_df['Rating Score'] * 20) * 0.5)
 )
+
+# Get the desired info for each food category
+category_metrics = product_df.groupby('Category Path').agg(
+    average_price=('Current Price', 'mean'),
+    max_price=('Current Price', 'max'),
+    min_price=('Current Price', 'min'),
+    average_rating_score=('Rating Score', 'mean'),
+    average_demand_score=('Demand Score', 'mean')
+).reset_index()
+available_categories = category_metrics['Category Path'].unique()
+
+# SENTIMENT SCORE (20%)
+nltk.download('punkt', quiet=True)
+nltk.download('stopwords', quiet=True)
+nltk.download('averaged_perceptron_tagger', quiet=True) # Download for POS tagging
+nltk.download('averaged_perceptron_tagger_eng', quiet=True) # Download the specific tagger resource
+nltk.download('punkt_tab', quiet=True)
+from nltk.tag import pos_tag # Import pos_tag
+
+stop_words = set(stopwords.words('english'))
 
 # Function to analyze sentiment (as previously defined)
 def get_sentiment(text):
@@ -38,25 +60,10 @@ def get_sentiment(text):
         return 'Negative'
     else:
         return 'Neutral'
-
-nltk.download('punkt', quiet=True)
-nltk.download('stopwords', quiet=True)
-
-stop_words = set(stopwords.words('english'))
-
-# Apply sentiment analysis and get counts (as previously defined)
+    
+# Get sentiment counts
 review_df['Sentiment'] = review_df['Review Content'].apply(get_sentiment)
 sentiment_count = review_df['Sentiment'].value_counts()
-# --- End of re-definition ---
-
-category_metrics = product_df.groupby('Category Path').agg(
-    average_price=('Current Price', 'mean'),
-    max_price=('Current Price', 'max'),
-    min_price=('Current Price', 'min'),
-    average_rating_score=('Rating Score', 'mean'),
-    average_demand_score=('Demand Score', 'mean')
-).reset_index()
-
 sentiment_by_category = review_df.groupby('Category')['Sentiment'].value_counts().unstack(fill_value=0)
 
 # Get unique categories for validation
@@ -64,7 +71,7 @@ available_categories = category_metrics['Category Path'].unique()
 
 selected_category = None
 while selected_category not in available_categories:
-    selected_category = input("Enter a food category (e.g., 'Canned Food', 'Dried Fruits', 'Instant Food'): ")
+    selected_category = input("Enter a food category (e.g., 'Canned Food', 'Instant Food', 'Snack'): ")
     if selected_category not in available_categories:
         print(f"Invalid category. Please choose from: {', '.join(available_categories)}")
 
@@ -72,9 +79,6 @@ while selected_category not in available_categories:
 selected_category_metrics = category_metrics[category_metrics['Category Path'] == selected_category].iloc[0]
 selected_sentiment = sentiment_by_category.loc[selected_category] if selected_category in sentiment_by_category.index else pd.Series({'Positive': 0, 'Neutral': 0, 'Negative': 0})
 
-print(f"\n===== ANALYSIS FOR {selected_category.upper()} =====")
-
-print('\n===== SENTIMENT SCORES =====')
 positive_reviews = selected_sentiment.get('Positive', 0)
 neutral_reviews = selected_sentiment.get('Neutral', 0)
 negative_reviews = selected_sentiment.get('Negative', 0)
@@ -88,33 +92,43 @@ if total_reviews > 0:
 else:
     percentage_sentiment = 50.0 # Default to neutral (50%) if no reviews
 
-print(f'{selected_category}: {percentage_sentiment:.2f}%')
-
-print('\n===== RATING SCORES =====')
-rating_score = selected_category_metrics['average_rating_score']*20
-print(f"{selected_category}: {rating_score:.2f}%")
-
-print('\n===== DEMAND SCORES =====')
-# Calculate the maximum average demand score for normalization
+# DEMAND SCORE (20%)
+# Calculate the max avg demand score for normalization
 max_demand_score = category_metrics['average_demand_score'].max()
 
 if max_demand_score > 0:
     percentage_demand_score = (selected_category_metrics['average_demand_score'] / max_demand_score) * 100
 else:
-    percentage_demand_score = 0.0 # Handle case where max_demand_score is 0
-print(f"{selected_category}: {percentage_demand_score:.2f}%")
+    percentage_demand_score = 0.0 # Handle case where max demand  is 0
 
-print('\n===== PRICE SCORES =====')
+# RATING SCORE (20%)
+rating_score = selected_category_metrics['average_rating_score']*20
+
+# COMPETITION SCORE (20%)
+unique_brands = product_df[product_df['Category Path'] == selected_category]['Brand Name'].nunique()
+
+if unique_brands <= 3:
+  competition_score = 100
+elif unique_brands <= 6:
+  competition_score = 80
+elif unique_brands <= 9:
+  competition_score = 60
+elif unique_brands <= 12:
+  competition_score = 40
+else:
+  competition_score = 20
+
+# PRICE SCORE (20%)
 category_name = selected_category_metrics['Category Path']
 max_price = selected_category_metrics['max_price']
 
 while True:
     try:
-        input_price_str = input(f"Enter your price for {category_name} (RM): ")
+        input_price_str = input(f"Enter the price (RM): ")
         input_price = float(input_price_str)
         break
     except ValueError:
-        print("Invalid input. Please enter a numerical value for the price.")
+        print("Invalid input. Please enter a numerical value.")
 
 if max_price > 0:
     percentage_of_max = (input_price / max_price) * 100
@@ -122,37 +136,79 @@ else:
     percentage_of_max = 0.0 # Handle case where max_price is 0
 
 price_score = 100 - percentage_of_max
-print(f"{price_score:.2f}%")
 
-market_score = (percentage_demand_score * 0.3) + (price_score * 0.3) + (rating_score * 0.2) + (percentage_sentiment * 0.2)
-print(f"\n===== MARKET SCORE FOR {selected_category.upper()} =====")
-print(f"Market Score: {market_score:.2f}%")
+# DISPLAY INFO
+print(f"\n===== ANALYSIS FOR {selected_category.upper()} ====")
+print(f"Price Score: {price_score:.2f}%")
+print(f"Demand Score: {percentage_demand_score:.2f}%")
+print(f"Competition Score: {competition_score}%")
+print(f"Rating Score: {rating_score:.2f}%")
+print(f'Sentiment Score: {percentage_sentiment:.2f}%')
 
-print(f"\n===== WHY PEOPLE LIKE {selected_category.upper()} =====")
-positive_reviews_category = review_df[
+# MARKET ANALYSIS
+# Marketability score
+market_score = (percentage_demand_score * 0.2) + (price_score * 0.2) + (rating_score * 0.2) + (percentage_sentiment * 0.2) + (competition_score * 0.2)
+print(f"\nMarketability Score: {market_score:.2f}%")
+
+# Recommendation
+print("\nRecommendation:")
+if market_score >= 75:
+    print("Suitable for Malaysian market. High potential.")
+elif market_score >= 50:
+    print("Suitable for Malaysian market. Moderate potential, some areas for improvement.")
+else:
+    print("Consider re-evaluation for Malaysian market. Low potential or significant areas for improvement.")
+
+# Suggested price
+print("\nSuggested Pricing:")
+min_market_price = selected_category_metrics['min_price']
+avg_market_price = selected_category_metrics['average_price']
+print(f"RM{min_market_price:.2f} – RM{avg_market_price:.2f}")
+
+# Common Words (Adjective)
+positive_reviews_category_filtered = review_df[
         (review_df['Category'] == selected_category) &
         (review_df['Sentiment'] == 'Positive')
     ]['Review Content']
 
-if not positive_reviews_category.empty:
-    # Combine all positive review content for the category
-    all_positive_text = ' '.join(positive_reviews_category.astype(str))
+common_adjectives = []
+adjective_list = [] # Store only adjectives
 
-    # Tokenize the text
-    words = word_tokenize(all_positive_text.lower())
-
-    # Remove stopwords and non-alphabetic words
+if not positive_reviews_category_filtered.empty:
+    positive_text = ' '.join(positive_reviews_category_filtered.astype(str))
+    words = word_tokenize(positive_text.lower())
     filtered_words = [word for word in words if word.isalpha() and word not in stop_words]
 
-    # Get the most common words
-    word_counts = Counter(filtered_words)
-    most_common_words = word_counts.most_common(5) # Display top 5 common words
+    # Perform POS tagging and filter for adjectives
+    tagged_words = pos_tag(filtered_words)
+    adjective_words = [word for word, tag in tagged_words if tag.startswith('JJ')]
 
-    if most_common_words:
-        for word, count in most_common_words:
+    # Get the most common adjective words
+    count_adjectives = Counter(adjective_words)
+    common_adjectives = count_adjectives.most_common(5)
+    adjective_list = [word for word, count in common_adjectives]
+
+# Market Gap
+print(f"\nMarket Gap:")
+market_gap_suggestion = "Further analysis needed to identify specific market gaps."
+if 'spicy' in adjective_list and price_score >= 50:
+    market_gap_suggestion = "Affordable spicy snack."
+elif 'healthy' in adjective_list:
+    market_gap_suggestion = "Healthy snack options."
+elif 'convenient' in adjective_list:
+    market_gap_suggestion = "Convenient meal solutions."
+elif 'delicious' in adjective_list or 'tasty' in adjective_list:
+    market_gap_suggestion = "Focus on taste and flavor profiles."
+print(market_gap_suggestion)
+
+print(f"\nReasons people like {selected_category}:")
+
+if not positive_reviews_category_filtered.empty:
+    if common_adjectives:
+        for word, count in common_adjectives:
             print(f"  - {word}")
     else:
-        print("  No common words found for positive reviews.")
+        print("  No common adjectives found for positive reviews.")
 else:
-    print(f"\nCategory: {selected_category}") # Changed 'category' to 'selected_category'
+    print(f"\nCategory: {selected_category}")
     print("  No positive reviews available for this category.")
