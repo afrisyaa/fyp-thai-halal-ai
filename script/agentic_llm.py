@@ -1,0 +1,217 @@
+from ocr_test import *
+from ocr_halal import check_halal
+from ocr_halal import staff_verification
+from category_classifier import detect_category
+from market_analysis1 import analyze_market
+from langchain_core.runnables import RunnableLambda
+# OLLAMA
+from langchain_ollama import OllamaLLM
+#LOAD LLM
+llm = OllamaLLM(
+    model="phi3"
+)
+
+#SHARED STATE MEMORY
+state= {
+    "processed_text": "",
+    "halal_status": "", 
+    "human_verification": "",
+    "category": "", 
+    "marketability": {}
+}
+
+#OCR AGENT
+def ocr_agent(image_path):
+
+    print("\n===== OCR AGENT =====")
+
+    # STEP 1: OCR
+    raw_text = extract_text(image_path)
+    print("\nRAW OCR TEXT:\n")
+    print(raw_text)
+
+    # STEP 2: CLEAN OCR TEXT
+    cleaned_text = clean_text(raw_text)
+
+    # STEP 3: TRANSLATE
+    translated_text = translate_text(cleaned_text)
+    print("\nTRANSLATED OCR TEXT:\n")
+    print(translated_text)
+
+    # STEP 4: PREPROCESS INGREDIENTS
+    processed_text = preprocess_ingredients(translated_text)
+
+    print("\nCLEAN INGREDIENT TEXT:\n")
+    print(processed_text)
+
+    state["processed_text"] = processed_text
+
+    return processed_text
+
+#HALAL AGENT
+def halal_agent(processed_text):
+
+    print("\n===== HALAL AGENT =====")
+
+    #5. check halal status
+    halal_status = check_halal(processed_text)
+    state["halal_status"] = halal_status
+
+    return halal_status
+
+def human_verification_agent():
+    print("\n===== HUMAN VERIFICATION AGENT =====")
+
+    print(
+            "\nProduct contains doubtful ingredients."
+        )
+    user_choice = input(
+        "\nType 'yes' to Get Verified: ").lower()
+
+    if user_choice == "yes":
+
+        verified_result = staff_verification()
+        state["human_verification"] = verified_result
+
+        return verified_result
+
+    else:
+
+        print("\nNo verification performed.")
+        state["human_verification"] = "REJECTED"
+
+    return "REJECTED"
+#CATEGORY AGENT
+def category_agent(processed_text):
+
+    print("\n===== CATEGORY AGENT =====")
+
+    #6. detect category
+    detected_category = detect_category(processed_text)
+    state["category"] = detected_category
+    print("\nDETECTED CATEGORY:")
+    print(detected_category)
+
+    return detected_category
+
+#MARKET ANALYSIS AGENT
+def market_analysis_agent(detected_category):
+
+    print("\n===== MARKET ANALYSIS AGENT =====")
+
+    #7. analyze market
+    result=analyze_market(detected_category)
+    state["marketability"] = result
+    return result
+
+#FINAL RECOMMENDATION AGENT
+def llm_recommendation_agent():
+
+    prompt = f"""
+    You are a halal food market analyst AI.
+
+    Analyze this product:
+
+    Halal Status:
+    {state['halal_status']}
+
+    Product Category:
+    {state['category']}
+
+    Marketability Score:
+    {state['marketability']['marketability_score']}
+
+     Generate:
+    1. Market potential
+    2. Business recommendation
+    3. Suggested strategy
+    4. Malaysian market suitability
+    """
+
+    response = llm.invoke(prompt)
+
+    print("\n========== LLM AI RECOMMENDATION ==========")
+    print(response)
+
+    return response
+
+# ==========================================
+# LANGCHAIN RUNNABLE PIPELINE
+# ==========================================
+
+ocr_chain = RunnableLambda(
+    lambda image_path: ocr_agent(image_path)
+)
+
+halal_chain = RunnableLambda(
+    lambda processed_text: halal_agent(processed_text)
+)
+
+human_verification_chain = RunnableLambda(
+    lambda _: human_verification_agent()
+)
+category_chain = RunnableLambda(
+    lambda processed_text: category_agent(processed_text)
+)
+
+market_chain = RunnableLambda(
+    lambda detected_category: market_analysis_agent(detected_category=detected_category)
+)
+
+llm_chain = RunnableLambda(
+    lambda _: llm_recommendation_agent()
+)
+
+#MAIN COORDINATOR AGENT
+def coordinator_agent(image_path):
+
+    print("\n========== THAI PRODUCT AGENTIC AI SYSTEM ==========")
+
+    #1. OCR Agent
+    processed_text = ocr_chain.invoke(image_path)
+
+    #2. Halal Agent
+    halal_status = halal_chain.invoke(processed_text)
+
+    # AGENT DECISION ROUTING
+    # if halal_status == "HALAL":
+
+    print("\nProduct approved.")
+    category=category_chain.invoke(processed_text) 
+    market_chain.invoke(category) 
+    llm_chain.invoke(None)
+
+    # elif halal_status == "DOUBTFUL":
+
+    #     print("\nHuman intervention required.")
+    #     print("Product contains doubtful ingredients.")
+
+    #     user_choice = input(
+    #         "\nType 'yes' to Get Verified: ").lower()
+
+    #     if user_choice == "yes":
+
+    #         verified_result = human_verification_chain.invoke()
+
+    #         if verified_result == "HALAL":
+
+    #             print("\nProduct approved.")
+    #             category = category_chain.invoke(processed_text)
+    #             market_chain.invoke(category)
+    #             llm_chain.invoke(None)
+
+    #         else:
+
+    #             print("\nProduct rejected.")
+    #             print("Non-halal ingredients detected.")
+    #         print("Please modify ingredients.")
+    # else:
+
+    #     print("\nProduct rejected.")
+    #     print("Non-halal ingredients detected.")
+    #     print("Please modify ingredients.")
+
+
+image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\thai_ingredient_dataset\8850987101489.jpg" 
+coordinator_agent(image_path)
+
