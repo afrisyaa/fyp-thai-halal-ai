@@ -173,43 +173,43 @@ def coordinator_agent(image_path):
     #2. Halal Agent
     halal_status = halal_chain.invoke(processed_text)
 
-    # AGENT DECISION ROUTING
-    # if halal_status == "HALAL":
+    #AGENT DECISION ROUTING
+    if halal_status == "HALAL":
 
-    print("\nProduct approved.")
-    category=category_chain.invoke(processed_text) 
-    market_chain.invoke(category) 
-    llm_chain.invoke(None)
+        print("\nProduct approved.")
+        category=category_chain.invoke(processed_text) 
+        market_chain.invoke(category) 
+        llm_chain.invoke()
 
-    # elif halal_status == "DOUBTFUL":
+    elif halal_status == "DOUBTFUL":
 
-    #     print("\nHuman intervention required.")
-    #     print("Product contains doubtful ingredients.")
+        print("\nHuman intervention required.")
+        print("Product contains doubtful ingredients.")
 
-    #     user_choice = input(
-    #         "\nType 'yes' to Get Verified: ").lower()
+        user_choice = input(
+            "\nType 'yes' to Get Verified: ").lower()
 
-    #     if user_choice == "yes":
+        if user_choice == "yes":
 
-    #         verified_result = human_verification_chain.invoke()
+            verified_result = human_verification_chain.invoke()
 
-    #         if verified_result == "HALAL":
+            if verified_result == "HALAL":
 
-    #             print("\nProduct approved.")
-    #             category = category_chain.invoke(processed_text)
-    #             market_chain.invoke(category)
-    #             llm_chain.invoke(None)
+                print("\nProduct approved.")
+                category = category_chain.invoke(processed_text)
+                market_chain.invoke(category)
+                llm_chain.invoke(None)
 
-    #         else:
+            else:
 
-    #             print("\nProduct rejected.")
-    #             print("Non-halal ingredients detected.")
-    #         print("Please modify ingredients.")
-    # else:
+                print("\nProduct rejected.")
+                print("Non-halal ingredients detected.")
+            print("Please modify ingredients.")
+    else:
 
-    #     print("\nProduct rejected.")
-    #     print("Non-halal ingredients detected.")
-    #     print("Please modify ingredients.")
+        print("\nProduct rejected.")
+        print("Non-halal ingredients detected.")
+        print("Please modify ingredients.")
 
 
 image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\thai_ingredient_dataset\8850987101489.jpg" 
