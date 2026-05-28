@@ -121,11 +121,14 @@ def llm_recommendation_agent():
     Marketability Score:
     {state['marketability']['marketability_score']}
 
-     Generate:
-    1. Market potential
-    2. Business recommendation
-    3. Suggested strategy
-    4. Malaysian market suitability
+    Provide:
+    1. Product risk assessment
+    2. Market opportunity analysis
+    3. Business recommendation
+    4. Suggested market strategy
+    5. Final suitability for Malaysian halal market
+
+    Keep the response concise and professional.
     """
 
     response = llm.invoke(prompt)
