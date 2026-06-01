@@ -11,6 +11,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import classification_report
+from sklearn.metrics import accuracy_score
 
 # 1. load dataset
 data = pd.read_csv(r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\dataset\halal_dataset.csv") #ltk r sbb window punya path dia pakai \
@@ -24,7 +25,7 @@ y = data["label"] #output
 X_train, X_test, y_train, y_test = train_test_split(
     X,
     y,
-    test_size=0.2,  #80% for testing, 20% for training
+    test_size=0.2,  
     random_state=42
 )
 
@@ -36,6 +37,16 @@ model = Pipeline([
 # Train model
 model.fit(X_train, y_train)
 print("\n-Naive Bayes Model Trained-")
+
+# Test halal model
+predictions = model.predict(X_test)
+accuracy = accuracy_score(y_test, predictions)
+
+print(f"\nHalal Model Accuracy: {accuracy*100:.2f}%")
+
+print("\nHalal Classification Report:")
+print(classification_report(y_test, predictions))
+
 
 #4. load ecodes dataset
 ecodes = pd.read_csv(r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\dataset\ecodes.csv")
@@ -195,7 +206,7 @@ def check_halal(product_text):
     elif doubtful_count > 0:
         final_status=("DOUBTFUL")
     else:
-        final_status("HALAL")
+        final_status=("HALAL")
 
     print(final_status)
 

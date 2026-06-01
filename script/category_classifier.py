@@ -6,6 +6,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import classification_report
+from sklearn.metrics import accuracy_score
 
 #1. load dataset
 data = pd.read_csv("dataset/product.csv", encoding="latin1")
@@ -39,6 +40,9 @@ print("\n-Naive Bayes Model Trained-")
 
 #6. test model
 predictions = model.predict(x_test)
+accuracy = accuracy_score(y_test, predictions)
+
+print(f"\nCategory Model Accuracy: {accuracy*100:.2f}%")
 
 print("\nClassification Report:")
 print(classification_report(y_test, predictions))

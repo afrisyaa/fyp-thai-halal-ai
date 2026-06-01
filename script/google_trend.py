@@ -27,14 +27,6 @@ def get_trend_score(category):
             avg_score=trend_data[keyword].mean()
             print(f"Average Google Trend Score for '{category}': {round(avg_score,2)}")
             
-            #trend interpretation status
-            if avg_score >= 70:
-                print("Trend Status: Highly Trending")
-            elif avg_score >= 40:
-                print("Trend Status: Moderately Trending")
-            else:
-                print("Trend Status: Low Interest")
-
             return avg_score
         else:
             print("No trend data found")
