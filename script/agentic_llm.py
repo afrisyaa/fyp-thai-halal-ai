@@ -1,3 +1,7 @@
+from database.db_connection import (
+    add_product,
+    add_ingredient,
+)
 from ocr_test import *
 from halal_svm import check_halal
 from halal_svm import staff_verification
@@ -15,6 +19,7 @@ llm = OllamaLLM(
 state= {
     "processed_text": "",
     "halal_status": "", 
+    "ingredient_results": [],
     "human_verification": "",
     "category": "", 
     "marketability": {}
@@ -54,8 +59,9 @@ def halal_agent(processed_text):
     print("\n===== HALAL AGENT =====")
 
     #5. check halal status
-    halal_status = check_halal(processed_text)
+    halal_status, ingredient_results = check_halal(processed_text)
     state["halal_status"] = halal_status
+    state["ingredient_results"] = ingredient_results
 
     return halal_status
 
@@ -117,7 +123,7 @@ def llm_recommendation_agent():
     4. Suggested market strategy
     5. Final suitability for Malaysian halal market
 
-    Keep the response concise and professional, and make it short.
+    Keep the response concise and professional, and make it in 20 words only.
     """
 
     try:
@@ -190,10 +196,11 @@ def coordinator_agent(image_path):
 
     #2. Halal Agent
     halal_status = halal_chain.invoke(processed_text)
+    final_status = halal_status
 
     #AGENT DECISION ROUTING
     if halal_status == "HALAL":
-
+        final_status = "HALAL"
         print("\nProduct approved.")
         category=category_chain.invoke(processed_text) 
         market_chain.invoke(category) 
@@ -212,24 +219,44 @@ def coordinator_agent(image_path):
             verified_result = human_verification_chain.invoke(None)
 
             if verified_result == "HALAL":
-
+                final_status = "HALAL"
                 print("\nProduct approved.")
                 category = category_chain.invoke(processed_text)
                 market_chain.invoke(category)
                 llm_chain.invoke(None)
 
             else:
-
+                final_status = "NON-HALAL"
                 print("\nProduct rejected.")
                 print("Non-halal ingredients detected.")
                 print("Please modify ingredients.")
     else:
-
+        final_status = "NON-HALAL"
         print("\nProduct rejected.")
         print("Non-halal ingredients detected.")
         print("Please modify ingredients.")
 
+    # save product into database
+    product_id = add_product(
+        1,                          # distributor id
+        "Test Product1",             # product name
+        "Unknown",                  # category belum detect lagi
+        image_path,                 # image path
+        processed_text,             # ingredients
+        final_status                # halal result
+    )
 
-image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\thai_ingredient_dataset\DOUBTFUL\8850718822423.jpg" 
+    #save ingredient results into database
+    for item in state["ingredient_results"]:
+
+        add_ingredient(
+            product_id,
+            item["ingredient"],
+            item["status"],
+            float(item["confidence"])
+        )
+
+
+image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\dataset\thai_ingredient_dataset\DOUBTFUL\8850718822423.jpg" 
 coordinator_agent(image_path)
 
