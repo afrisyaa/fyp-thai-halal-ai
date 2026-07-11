@@ -107,11 +107,13 @@ def add_product(distributor_id, product_name, category, image_path , ingredient_
 
     cursor.execute(sql, values)
     conn.commit()
+    product_id = cursor.lastrowid
     print("Products inserted successfully!")
-
+    print ("Product ID:", product_id)
     # close connection
     cursor.close()
     conn.close()
+    return product_id
 
 
 #view all products from the database
@@ -183,36 +185,3 @@ def view_ingredients():
     conn.close()
 
 
-  #testing
-# add_user(
-#     "Chong",
-#     "chong@gmail.com",
-#     "123",
-#     "Staff"
-# )
-
-# view_users()
-# add_product(
-#     1,
-#     "Betagen",
-#     "Drink",
-#     "8850393800440.jpg",
-#     "milk,sugar",
-#     "Halal"
-# )
-# view_products()
-
-add_ingredient(
-    1,
-    "sugar",
-    "Halal",
-    60.52
-)
-
-add_ingredient(
-    1,
-    "sucralose",
-    "Doubtful",
-    52.84
-)
-view_ingredients()
