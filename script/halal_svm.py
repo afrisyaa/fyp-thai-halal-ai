@@ -254,6 +254,8 @@ def check_halal(product_text):
     haram_count = 0
     doubtful_count = 0
 
+    ingredient_results = []
+
     print("\nIngredient Analysis:")
 
     for item in ingredients:
@@ -264,7 +266,7 @@ def check_halal(product_text):
         if ingredient in ecode_dict:
 
             status = ecode_dict[ingredient]
-
+            confidence = 1.0  # E-code check is definitive
             print(f"{ingredient} → {status}")
 
         # b) SVM MODEL
@@ -294,6 +296,13 @@ def check_halal(product_text):
         else:
             doubtful_count += 1
 
+        #save results into database
+        ingredient_results.append({
+            "ingredient": ingredient,
+            "status": status,
+            "confidence": round(confidence*100, 2)
+        })
+
 
     print("\nFinal Product Status:")
 
@@ -313,7 +322,7 @@ def check_halal(product_text):
     print(f"NON-HALAL ingredients: {haram_count}")
     print(f"Doubtful ingredients: {doubtful_count}")
 
-    return final_status
+    return final_status, ingredient_results
 
 
 # =========================
