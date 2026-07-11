@@ -1,5 +1,5 @@
 import pandas as pd
-from category_classifier import detect_category
+from category_svm import detect_category
 from google_trend import get_trend_score
 from sentiment_analysis import calculate_sentiment_scores
 from market_scoring import *

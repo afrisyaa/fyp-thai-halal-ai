@@ -75,8 +75,13 @@ def preprocess_ingredients(text):
         "contains dairy products",
         "brand",
         "may contain",
-        "and may contain"
-        "and"
+        "and may contain",
+        "and",
+        "old strains from Bulgaria",
+        "important ingredients",
+        "important components",
+        "approximately",
+        "image"
     ]
 
     for word in remove_words:
@@ -91,6 +96,9 @@ def preprocess_ingredients(text):
     # clean INS codes
     text = re.sub(r"ins\s*(\d+)", r"INS \1", text)
 
+    #replace "/" with ","
+    text = text.replace("/", ",")
+
     # remove weird symbols
     text = re.sub(r"[^a-zA-Z0-9,\s]", " ", text)
 
@@ -99,6 +107,7 @@ def preprocess_ingredients(text):
 
     # split by comma
     ingredients = text.split(",")
+    
 
     clean_ingredients = []
 

@@ -1,0 +1,132 @@
+import pandas as pd
+
+# ML tools
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.svm import LinearSVC
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import classification_report
+from sklearn.metrics import accuracy_score
+
+
+# =========================
+# 1. LOAD DATASET
+# =========================
+
+data = pd.read_csv(
+    "dataset/product.csv",
+    encoding="latin1"
+)
+
+data = data.dropna(
+    subset=[
+        "Product Title",
+        "Ingredients",
+        "Category Path"
+    ]
+)
+
+print("\n-Product Dataset Loaded-")
+
+
+# =========================
+# 2. SELECT INPUT & OUTPUT
+# =========================
+
+data["combined_text"] = (
+    data["Product Title"].astype(str)
+    + " "
+    + data["Ingredients"].astype(str)
+)
+
+x = data["combined_text"]
+y = data["Category Path"]
+
+
+# =========================
+# 3. SPLIT TRAIN AND TEST DATA
+# =========================
+
+x_train, x_test, y_train, y_test = train_test_split(
+    x,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+
+# =========================
+# 4. BUILD SVM MODEL
+# =========================
+
+model = Pipeline([
+    ("tfidf", TfidfVectorizer()),
+    ("classifier", LinearSVC())
+])
+
+
+# =========================
+# 5. TRAIN MODEL
+# =========================
+
+model.fit(x_train, y_train)
+
+print("\n-SVM Category Model Trained-")
+
+
+# =========================
+# 6. TEST MODEL
+# =========================
+
+predictions = model.predict(x_test)
+
+accuracy = accuracy_score(
+    y_test,
+    predictions
+)
+
+print(f"\nCategory SVM Model Accuracy: {accuracy*100:.2f}%")
+
+print("\nClassification Report:")
+print(
+    classification_report(
+        y_test,
+        predictions
+    )
+)
+
+
+# =========================
+# 7. CATEGORY CLASSIFIER FUNCTION
+# =========================
+
+def detect_category(ingredients_text):
+
+    print("\nIngredient:", ingredients_text)
+
+    prediction = model.predict([ingredients_text])[0]
+
+    # SVM confidence replacement
+    decision_scores = model.decision_function([ingredients_text])
+
+    if len(decision_scores.shape) > 1:
+        confidence_score = max(decision_scores[0])
+    else:
+        confidence_score = abs(decision_scores[0])
+
+    print("Detected Category:", prediction)
+    print("SVM Decision Score:", round(confidence_score, 2))
+
+    return prediction
+
+
+# =========================
+# TEST FUNCTION
+# =========================
+
+if __name__ == "__main__":
+
+    test_text = "wheat flour palm oil sugar chili seasoning"
+
+    detect_category(test_text)
+    

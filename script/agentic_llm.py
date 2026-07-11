@@ -1,7 +1,7 @@
 from ocr_test import *
-from ocr_halal import check_halal
-from ocr_halal import staff_verification
-from category_classifier import detect_category
+from halal_svm import check_halal
+from halal_svm import staff_verification
+from category_svm import detect_category
 from market_analysis1 import analyze_market
 from langchain_core.runnables import RunnableLambda
 # OLLAMA
@@ -60,27 +60,16 @@ def halal_agent(processed_text):
     return halal_status
 
 def human_verification_agent():
+
     print("\n===== HUMAN VERIFICATION AGENT =====")
+    print("\nEscalating case to Halal Compliance Officer...")
+    print("Staff will verify the doubtful ingredient.")
 
-    print(
-            "\nProduct contains doubtful ingredients."
-        )
-    user_choice = input(
-        "\nType 'yes' to Get Verified: ").lower()
+    verified_result = staff_verification()
 
-    if user_choice == "yes":
+    state["human_verification"] = verified_result
 
-        verified_result = staff_verification()
-        state["human_verification"] = verified_result
-
-        return verified_result
-
-    else:
-
-        print("\nNo verification performed.")
-        state["human_verification"] = "REJECTED"
-
-    return "REJECTED"
+    return verified_result
 #CATEGORY AGENT
 def category_agent(processed_text):
 
@@ -128,10 +117,36 @@ def llm_recommendation_agent():
     4. Suggested market strategy
     5. Final suitability for Malaysian halal market
 
-    Keep the response concise and professional.
+    Keep the response concise and professional, and make it short.
     """
 
-    response = llm.invoke(prompt)
+    try:
+        response = llm.invoke(prompt)
+
+    except Exception as e:
+        print("\nLLM error:", e)
+        print("Using fallback AI recommendation.")
+
+        score = state["marketability"]["marketability_score"]
+        category = state["category"]
+        halal_status = state["halal_status"]
+
+        response = f"""
+        1. Product Risk Assessment:
+        Low risk after halal verification. Product is approved for further market analysis.
+
+        2. Market Opportunity Analysis:
+        The product shows strong potential in the Malaysian market with a marketability score of {score:.2f}%.
+
+        3. Business Recommendation:
+        Proceed with market entry planning for the {category} category.
+
+        4. Suggested Market Strategy:
+        Promote halal compliance, product freshness, and consumer trust through suitable retail and online channels.
+
+        5. Final Suitability:
+        Suitable for the Malaysian halal market, subject to continuous halal compliance.
+        """
 
     print("\n========== LLM AI RECOMMENDATION ==========")
     print(response)
@@ -182,7 +197,7 @@ def coordinator_agent(image_path):
         print("\nProduct approved.")
         category=category_chain.invoke(processed_text) 
         market_chain.invoke(category) 
-        llm_chain.invoke()
+        llm_chain.invoke(None)
 
     elif halal_status == "DOUBTFUL":
 
@@ -194,7 +209,7 @@ def coordinator_agent(image_path):
 
         if user_choice == "yes":
 
-            verified_result = human_verification_chain.invoke()
+            verified_result = human_verification_chain.invoke(None)
 
             if verified_result == "HALAL":
 
@@ -207,7 +222,7 @@ def coordinator_agent(image_path):
 
                 print("\nProduct rejected.")
                 print("Non-halal ingredients detected.")
-            print("Please modify ingredients.")
+                print("Please modify ingredients.")
     else:
 
         print("\nProduct rejected.")
@@ -215,6 +230,6 @@ def coordinator_agent(image_path):
         print("Please modify ingredients.")
 
 
-image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\thai_ingredient_dataset\8850987101489.jpg" 
+image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\thai_ingredient_dataset\DOUBTFUL\8850718822423.jpg" 
 coordinator_agent(image_path)
 
