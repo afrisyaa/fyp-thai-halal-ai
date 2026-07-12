@@ -123,13 +123,15 @@ def analyze_market(ingredient_text):
 
     #15. status
     if marketability_score >= 75:
-        print("Marketability Status: High potential in Malaysian market")
+        marketability_status = "High potential in Malaysian market"
 
     elif marketability_score >= 50:
-        print("Marketability Status: Moderate potential in Malaysian market")
+        marketability_status = "Moderate potential in Malaysian market"
 
     else:
-        print("Marketability Status: Low potential in Malaysian market")
+        marketability_status = "Low potential in Malaysian market"
+
+    print(f"Marketability Status: {marketability_status}")
 
     #16. suggested price
     suggested_price_plus = avg_price * 1.25
@@ -150,7 +152,13 @@ def analyze_market(ingredient_text):
     #IMPORTANT
     return {
         "category": selected_category,
-        "marketability_score": marketability_score
+        "average_price": avg_price,
+        "average_rating": rating_score,
+        "trend_score": trend_score,
+        "sentiment_score": percentage_sentiment,
+        "demand_score": demand_score,
+        "competition_score": competition_score,
+        "marketability_score": marketability_score,
+        "marketability_status": marketability_status
     }
-
 
