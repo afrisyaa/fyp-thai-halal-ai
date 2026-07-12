@@ -334,24 +334,20 @@ def staff_verification():
     print("\n========== STAFF VERIFICATION ==========")
 
     decision = input(
-        "\nStaff decision (halal/non-halal): "
+        "\nStaff decision (Approved/Rejected): "
     ).lower()
 
-    if decision == "halal":
-
-        print("\nFINAL VERIFICATION: HALAL")
-        print("Product approved.")
-        print("Proceed to Market Analysis.")
-
-        return "HALAL"
+    if decision == "approved":
+        remarks = input("Enter remarks (optional): ").strip()
+        if remarks == "":
+            remarks = "Product approved after manual verification."
+        return "Approved", remarks
 
     else:
-
-        print("\nFINAL VERIFICATION: NON-HALAL")
-        print("Product rejected.")
-        print("Ingredient modification required.")
-
-        return "NON-HALAL"
+        remarks = input("Enter remarks (optional): ").strip()
+        if remarks == "":
+            remarks = "Product rejected after manual verification."
+        return "rejected", remarks
 
 
 # =========================
