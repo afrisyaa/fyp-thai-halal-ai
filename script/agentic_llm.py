@@ -1,6 +1,10 @@
 from database.db_connection import (
     add_product,
     add_ingredient,
+    add_market_analysis,
+    add_recommendation,
+    add_staff_verification,
+    view_product_dashboard
 )
 from ocr_test import *
 from halal_svm import check_halal
@@ -21,6 +25,8 @@ state= {
     "halal_status": "", 
     "ingredient_results": [],
     "human_verification": "",
+    "staff_id": "",
+    "remarks": "",
     "category": "", 
     "marketability": {}
 }
@@ -71,9 +77,12 @@ def human_verification_agent():
     print("\nEscalating case to Halal Compliance Officer...")
     print("Staff will verify the doubtful ingredient.")
 
-    verified_result = staff_verification()
+    staff_id = input("\nEnter Staff ID: ").strip()  #enter 2
+    verified_result, remarks = staff_verification()
 
     state["human_verification"] = verified_result
+    state["staff_id"] = staff_id
+    state["remarks"]= remarks
 
     return verified_result
 #CATEGORY AGENT
@@ -90,12 +99,12 @@ def category_agent(processed_text):
     return detected_category
 
 #MARKET ANALYSIS AGENT
-def market_analysis_agent(detected_category):
+def market_analysis_agent(processed_text):
 
     print("\n===== MARKET ANALYSIS AGENT =====")
 
     #7. analyze market
-    result=analyze_market(detected_category)
+    result=analyze_market(processed_text)
     state["marketability"] = result
     return result
 
@@ -116,6 +125,9 @@ def llm_recommendation_agent():
     Marketability Score:
     {state['marketability']['marketability_score']}
 
+    Respond in EXACTLY this format, with each section on its own separate line, 
+    separated by a line break . Do not merge sections into one paragraph:
+
     Provide:
     1. Product risk assessment
     2. Market opportunity analysis
@@ -123,7 +135,7 @@ def llm_recommendation_agent():
     4. Suggested market strategy
     5. Final suitability for Malaysian halal market
 
-    Keep the response concise and professional, and make it in 20 words only.
+    Keep the response concise and professional. Keep each line under 20 words. Do not include any notes or disclaimers.
     """
 
     try:
@@ -159,10 +171,7 @@ def llm_recommendation_agent():
 
     return response
 
-# ==========================================
 # LANGCHAIN RUNNABLE PIPELINE
-# ==========================================
-
 ocr_chain = RunnableLambda(
     lambda image_path: ocr_agent(image_path)
 )
@@ -179,7 +188,7 @@ category_chain = RunnableLambda(
 )
 
 market_chain = RunnableLambda(
-    lambda detected_category: market_analysis_agent(detected_category=detected_category)
+    lambda processed_text: market_analysis_agent(processed_text=processed_text)
 )
 
 llm_chain = RunnableLambda(
@@ -187,7 +196,7 @@ llm_chain = RunnableLambda(
 )
 
 #MAIN COORDINATOR AGENT
-def coordinator_agent(image_path):
+def coordinator_agent(image_path, distributor_id, product_name):
 
     print("\n========== THAI PRODUCT AGENTIC AI SYSTEM ==========")
 
@@ -197,14 +206,17 @@ def coordinator_agent(image_path):
     #2. Halal Agent
     halal_status = halal_chain.invoke(processed_text)
     final_status = halal_status
+    category="Unknown"
+    market_result = None
+    recommendation = None
 
     #AGENT DECISION ROUTING
     if halal_status == "HALAL":
         final_status = "HALAL"
         print("\nProduct approved.")
         category=category_chain.invoke(processed_text) 
-        market_chain.invoke(category) 
-        llm_chain.invoke(None)
+        market_result= market_chain.invoke(processed_text) 
+        recommendation= llm_chain.invoke(None)
 
     elif halal_status == "DOUBTFUL":
 
@@ -218,12 +230,12 @@ def coordinator_agent(image_path):
 
             verified_result = human_verification_chain.invoke(None)
 
-            if verified_result == "HALAL":
+            if verified_result == "Approved":
                 final_status = "HALAL"
                 print("\nProduct approved.")
                 category = category_chain.invoke(processed_text)
-                market_chain.invoke(category)
-                llm_chain.invoke(None)
+                market_result= market_chain.invoke(processed_text)
+                recommendation= llm_chain.invoke(None)
 
             else:
                 final_status = "NON-HALAL"
@@ -238,9 +250,9 @@ def coordinator_agent(image_path):
 
     # save product into database
     product_id = add_product(
-        1,                          # distributor id
-        "Test Product1",             # product name
-        "Unknown",                  # category belum detect lagi
+        distributor_id,                          # distributor id
+        product_name,             # product name
+        category,                  # category belum detect lagi
         image_path,                 # image path
         processed_text,             # ingredients
         final_status                # halal result
@@ -256,7 +268,48 @@ def coordinator_agent(image_path):
             float(item["confidence"])
         )
 
+#human verification results into database
+    if state["human_verification"] != "":
 
-image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\dataset\thai_ingredient_dataset\DOUBTFUL\8850718822423.jpg" 
-coordinator_agent(image_path)
+        if state["human_verification"] == "Approved":
+            remarks = "Product approved after manual verification."
+            
+        else:
+            remarks ="Product rejected after manual verification."
+        
 
+        add_staff_verification(
+            product_id,
+            state["staff_id"],
+            state["human_verification"],
+            state["remarks"]
+        )
+
+    #save market analysis and recommendation into database if product is halal
+    if final_status == "HALAL":
+
+        add_market_analysis(
+            product_id,
+            market_result["average_price"],
+            market_result["average_rating"],
+            market_result["trend_score"],
+            market_result["sentiment_score"],
+            market_result["demand_score"],
+            market_result["competition_score"],
+            market_result["marketability_score"],
+            market_result["marketability_status"]
+        )
+
+        add_recommendation(
+            product_id,
+            recommendation
+        )
+
+print("-Upload Product-")
+
+distributor_id = input("Enter your Distributor ID: ").strip()   #type 1
+product_name = input("Enter Product Name: ").strip()
+image_path = input("Enter Image Path: ").strip().strip('"').strip("'")  # C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\dataset\thai_ingredient_dataset\DOUBTFUL\8850718822423.jpg
+
+coordinator_agent(image_path, distributor_id, product_name)
+view_product_dashboard()
