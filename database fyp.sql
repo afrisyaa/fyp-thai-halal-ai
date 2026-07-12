@@ -43,7 +43,7 @@ CREATE TABLE staff_verification(
     staff_id INT,
     verification_result ENUM('Approved','Rejected'),
     remarks TEXT,
-    verified_date TIMESTAMP,
+    verified_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     
     FOREIGN KEY(product_id)
     REFERENCES products(product_id),
@@ -57,15 +57,26 @@ CREATE TABLE market_analysis(
     analysis_id INT AUTO_INCREMENT PRIMARY KEY,
     product_id INT,
     average_price DECIMAL(8,2),
-    average_rating DECIMAL(3,2),
-    sentiment VARCHAR(50),
-    market_score DECIMAL(5,2),
-    recommendation TEXT,
+    average_rating DECIMAL(5,2),
+    trend_score DECIMAL(5,2),
+    sentiment_score DECIMAL(5,2),
+    demand_score DECIMAL(5,2),
+    competition_score DECIMAL(5,2),
+    marketability_score DECIMAL(5,2),
+    marketability_status VARCHAR(100),
 
     FOREIGN KEY(product_id)
     REFERENCES products(product_id)
 );
 
+-- table for ai recommendation
+CREATE TABLE recommendations (
+    recommendation_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT,
+    recommendation_text TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (product_id) REFERENCES products(product_id)
+);
 -- dummy testing
 INSERT INTO users(name,email,password,role)
 VALUES
@@ -73,4 +84,31 @@ VALUES
 'alya@gmail.com',
 '123',
 'Distributor');
-SELECT * FROM users;
+
+INSERT INTO users(name,email,password,role)
+VALUES
+('Amirul',
+'amirul@gmail.com',
+'123',
+'Staff');
+
+SELECT * FROM products;
+SELECT * FROM ingredient_results;
+SELECT * FROM market_analysis;
+SELECT * FROM recommendations;
+SELECT * FROM staff_verification;
+
+SET SQL_SAFE_UPDATES = 0;
+DELETE FROM staff_verification;
+DELETE FROM ingredient_results;
+DELETE FROM market_analysis;
+DELETE FROM recommendations;
+DELETE FROM products;
+select * from users;
+ALTER TABLE products AUTO_INCREMENT = 1;
+ALTER TABLE ingredient_results AUTO_INCREMENT = 1;
+ALTER TABLE market_analysis AUTO_INCREMENT = 1;
+ALTER TABLE recommendations AUTO_INCREMENT = 1;
+ALTER TABLE staff_verification AUTO_INCREMENT = 1;
+
+
