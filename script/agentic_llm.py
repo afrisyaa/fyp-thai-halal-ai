@@ -6,7 +6,7 @@ from database.db_connection import (
     add_staff_verification,
     view_product_dashboard
 )
-from ocr_test import *
+from ocr_test_opus import *
 from halal_svm import check_halal
 from halal_svm import staff_verification
 from category_svm import detect_category
