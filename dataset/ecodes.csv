@@ -79,3 +79,69 @@ E281,Sodium Propionate,halal
 E282,Calcium Propionate,doubtful
 E283,Potassium Propionate,halal
 E290,Carbon Dioxide,halal
+E300,L-Ascorbic Acid (Vitamin C),halal
+E301,Sodium-L-Ascorbate,Halal
+E302,Calcium-L-Ascorbate,doubtful
+E304,Ascorbyl Palmitate,doubtful
+E306,Natural Extracts rich in Tocopherols,doubtful
+E307,Synthetic Alpha-Tocopherol,doubtful
+E308,Synthetic Gamma-Tocopherol,doubtful
+E309,Synthetic Delta-Tocopherol,doubtful
+E310,Propyl Gallate,halal
+E311,Octyl Gallate,doubtful
+E312,Dodecyl Gallate,doubtful
+E320,Butylated Hydroxyanisole (BHA),doubtful
+E321,Butylated Hydroxytoluene (BHT),doubtful
+E322,Lecithin,doubtful
+E325,Sodium Lactate,doubtful
+E326,Potassium Lactate,doubtful
+E327,Calcium Lactate,doubtful
+E330,Citric Acid,halal
+E331,Sodium Citrates,halal
+E332,Potassium Citrates,halal
+E333,Calcium Citrates,doubtful
+E334,Tartaric Acid,doubtful
+E335,Sodium Tartrates,doubtful
+E336,Potassium Tartrates (Cream of Tartar),doubtful
+E337,Potassium Sodium Tartrates,doubtful
+E338,Orthophosphoric Acid,halal
+E339,Sodium Phosphates,halal
+E340,Potassium Phosphates,halal
+E341,Calcium Phosphates,doubtful
+E400,Alginic Acid,halal
+E401,Sodium Alginate,halal
+E402,Potassium Alginate,halal
+E403,Ammonium Alginate,halal
+E404,Calcium Alginate,doubtful
+E405,"Propane-1,2-Diol Alginate",halal
+E406,Agar,halal
+E407,Carrageenan,halal
+E410,Locust Bean Gum (Carob Gum),halal
+E412,Guar Gum,halal
+E413,Tragacanth,halal
+E414,Gum Acacia (Gum Arabic),halal
+E415,Xanthan Gum,halal
+E420,Sorbitol,halal
+E421,Mannitol,halal
+E422,Glycerol,doubtful
+E440a,Pectin,halal
+E440b,Amidated Pectin,halal
+E450a,Sodium and Potassium Phosphates and Polyphosphates,halal
+E450b,Sodium and Potassium Phosphates and Polyphosphates,halal
+E450c,Sodium and Potassium Phosphates and Polyphosphates,halal
+E460,Microcrystalline / Powdered Cellulose,halal
+E461,Methylcellulose,halal
+E463,Hydroxypropylcellulose,halal
+E464,Hydroxypropyl-Methylcellulose,halal
+E465,Ethylmethylcellulose,halal
+E466,"Carboxymethylcellulose, Sodium Salt",halal
+E470,"Sodium, Potassium and Calcium Salts of Fatty Acids",doubtful
+E471,Mono-and Diglycerides of Fatty Acids,doubtful
+E472,Various Esters of Mono-and Diglycerides,doubtful
+E473,Sucrose Esters of Fatty Acids,doubtful
+E474,Sucroglycerides,doubtful
+E475,Polyglycerol Esters of Fatty Acids,doubtful
+E477,"Propane-1,2-Diol Esters of Fatty Acids",doubtful
+E481,Sodium Stearoyl-2-Lactylate,doubtful
+E482,Calcium Stearoyl-2-Lactylate,doubtful
+E483,Stearyl Tartrate,doubtful
