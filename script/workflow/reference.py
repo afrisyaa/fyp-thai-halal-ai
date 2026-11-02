@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import List, NamedTuple, Optional
 
-from .status import DOUBTFUL, NON_HALAL, normalize_status
+from .status import DOUBTFUL, HALAL, NON_HALAL, normalize_status
 
 logger = logging.getLogger(__name__)
 _SEVERITY = {DOUBTFUL: 1, NON_HALAL: 2}
@@ -51,6 +51,31 @@ def load_rules(path) -> List[Rule]:
                 continue
             rules.append(Rule(term, status, _compile(term), (row.get("note") or "").strip()))
     return rules
+
+
+def load_known_halal(path) -> List[Rule]:
+    """reference/known_halal.csv (term,note): common plant / dairy / mineral / synthetic ingredients that are
+    halal by nature, so they never depend on the SVM. Draft list: needs supervisor approval."""
+    p = Path(path)
+    if not p.is_file():
+        logger.warning("Known-halal list not found (%s); every non-reference ingredient goes to the SVM", p)
+        return []
+    with p.open(newline="", encoding="utf-8-sig") as f:
+        terms = {(row.get("term") or "").strip().lower(): (row.get("note") or "").strip() for row in csv.DictReader(f)}
+    # longest first, so "skimmed milk powder" is preferred over "milk"
+    return [Rule(t, HALAL, _compile(t), n) for t, n in sorted(terms.items(), key=lambda kv: -len(kv[0])) if t]
+
+
+def match_known_halal(ingredient: str, terms: List[Rule], max_extra_words: int = 3) -> Optional[Rule]:
+    """A known-halal term plus at most a few describing words ('iodized table salt', 'partially skimmed milk').
+    Longer text is probably several items glued together, so it is NOT trusted as halal.
+    Call this only AFTER the haram/doubtful keyword check, which must always win."""
+    text = _norm(ingredient)
+    for rule in terms:
+        m = rule.pattern.search(text)
+        if m and len((text[: m.start()] + " " + text[m.end():]).split()) <= max_extra_words:
+            return rule
+    return None
 
 
 def match_reference(ingredient: str, rules: List[Rule]) -> Optional[Rule]:

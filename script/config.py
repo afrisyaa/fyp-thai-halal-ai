@@ -22,6 +22,7 @@ class Settings:
     ollama_base_url: str
     halal_confidence_threshold: float
     ingredient_reference_path: str
+    known_halal_path: str
     typhoon_base_url: str
     typhoon_text_model: str
     translation_cache_path: str
@@ -51,6 +52,8 @@ def get_settings() -> Settings:
         ingredient_reference_path=os.getenv(
             "INGREDIENT_REFERENCE_PATH",
             str(Path(__file__).parent / "reference" / "ingredient_reference.csv")),
+        known_halal_path=os.getenv(
+            "KNOWN_HALAL_PATH", str(Path(__file__).parent / "reference" / "known_halal.csv")),
         allowed_image_extensions=(".jpg", ".jpeg", ".png", ".webp"),
         max_image_bytes=int(os.getenv("MAX_IMAGE_BYTES", str(15 * 1024 * 1024))),
     )

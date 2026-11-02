@@ -1,5 +1,7 @@
 """make_classifier with a tiny fake halal_svm (the real one trains on 40k rows at import time)."""
+import os
 import sys
+import tempfile
 import types
 import unittest
 from types import SimpleNamespace
@@ -9,6 +11,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
 
 from workflow.adapters import is_ecode, make_classifier
+from workflow.extraction import OUTSIDE_TAG
 
 
 def fake_halal_svm():
@@ -24,10 +27,19 @@ class ClassifierTests(unittest.TestCase):
     def setUp(self):
         self._saved = sys.modules.get("halal_svm")
         sys.modules["halal_svm"] = fake_halal_svm()
-        settings = SimpleNamespace(halal_confidence_threshold=0.0, ingredient_reference_path="missing.csv")
+        self.dir = tempfile.TemporaryDirectory()
+        rules = os.path.join(self.dir.name, "rules.csv")
+        known = os.path.join(self.dir.name, "known.csv")
+        with open(rules, "w", encoding="utf-8") as f:
+            f.write("term,status,note\nlard,haram,\nemulsifier,doubtful,\n")
+        with open(known, "w", encoding="utf-8") as f:
+            f.write("term,note\nsalt,\nmilk,\nskimmed milk powder,\nyeast,\n")
+        settings = SimpleNamespace(halal_confidence_threshold=0.0, ingredient_reference_path=rules,
+                                   known_halal_path=known)
         self.classify = make_classifier(settings)
 
     def tearDown(self):
+        self.dir.cleanup()
         if self._saved is None:
             sys.modules.pop("halal_svm", None)
         else:
@@ -52,9 +64,30 @@ class ClassifierTests(unittest.TestCase):
             self.assertEqual((r["status"], r["source"], r["confidence"]),
                              ("Doubtful", "ecode_not_in_reference", 0.0), code)
 
-    def test_plain_ingredients_still_reach_svm(self):
-        self.assertEqual(self.one("pork")["source"], "svm")
-        self.assertEqual(self.one("pork")["status"], "Non-Halal")   # decision A: SVM haram stays Non-Halal
+    def test_outside_list_items_capped_at_doubtful(self):
+        r = self.one(f"lard {OUTSIDE_TAG}")
+        self.assertEqual((r["status"], r["source"]), ("Doubtful", "outside_list:keyword:lard"))
+        self.assertEqual(self.one(f"INS 330 {OUTSIDE_TAG}")["status"], "Halal")
+
+    def test_keyword_haram_still_rejects(self):
+        self.assertEqual((self.one("lard")["status"], self.one("lard")["source"]), ("Non-Halal", "keyword:lard"))
+
+    def test_svm_alone_cannot_reject(self):
+        # decision A revised: an SVM 'haram' goes to staff as Doubtful
+        r = self.one("pork")
+        self.assertEqual((r["status"], r["source"]), ("Doubtful", "svm_haram_unconfirmed"))
+
+    def test_known_halal_skips_svm(self):
+        for ing, term in (("yeast", "yeast"), ("iodized table salt", "salt"),
+                          ("partially skimmed milk", "milk"), ("skimmed milk powder", "skimmed milk powder")):
+            r = self.one(ing)
+            self.assertEqual((r["status"], r["source"]), ("Halal", f"known_halal:{term}"), ing)
+
+    def test_known_halal_does_not_override_keywords_or_glued_lists(self):
+        self.assertEqual(self.one("lard salt")["status"], "Non-Halal")           # haram keyword wins
+        self.assertEqual(self.one("milk emulsifier")["source"], "keyword:emulsifier")
+        glued = self.one("wheat flour palm oil soy sauce corn powder iodized table salt")
+        self.assertFalse(glued["source"].startswith("known_halal"))           # too many other words
 
 
 if __name__ == "__main__":

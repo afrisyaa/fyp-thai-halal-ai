@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from .cache import JsonCache, file_sha256
-from .reference import load_rules, match_reference
-from .status import DOUBTFUL, normalize_status
+from .extraction import OUTSIDE_TAG, extract_ingredient_section, safety_scan
+from .reference import load_known_halal, load_rules, match_known_halal, match_reference
+from .status import DOUBTFUL, HALAL, NON_HALAL, normalize_status
 from .translation import build_translator
 
 def lazy(factory):
@@ -57,11 +58,16 @@ def make_text_processor(settings):
 
     # Typhoon (Thai-first LLM) first; Google (deep_translator) only as a short backup
     translate = build_translator(settings, fallback=lambda t: translate_text(t, max_attempts=2))
+    rules = load_rules(settings.ingredient_reference_path)
 
     def process(raw_text: str) -> Tuple[str, List[str]]:
-        translated = translate(clean_text(raw_text))
+        # translate only the ingredient list, not the nutrition panel / address / storage text around it
+        section = extract_ingredient_section(raw_text)
+        translated = translate(clean_text(section.text))
         joined = preprocess_ingredients(translated)           # returns a ", "-joined string
         ingredients = [i.strip() for i in joined.split(",") if i.strip()]
+        if section.found:
+            ingredients += safety_scan(raw_text, section.text, rules)
         return translated, ingredients
     return process
 
@@ -86,8 +92,9 @@ def _reference_candidates(ingredient: str) -> List[str]:
 
 
 def make_classifier(settings):
-    """Order of evidence: E-code table -> unknown E/INS code (Doubtful) -> keyword reference
-    (reference/ingredient_reference.csv) -> SVM.
+    """Order of evidence: E-code table -> unknown E/INS code (Doubtful) -> haram/doubtful keywords
+    (reference/ingredient_reference.csv) -> known-halal list (reference/known_halal.csv) -> SVM.
+    The SVM can never reject on its own: an SVM 'haram' becomes Doubtful (staff review).
     Reuses halal_svm.model and halal_svm.ecode_dict but fixes three weaknesses of check_halal():
        1. unseen words give an all-zero TF-IDF vector -> the SVM would answer from its intercept alone;
           such ingredients are now marked Doubtful ("no_known_terms").
@@ -102,8 +109,14 @@ def make_classifier(settings):
     reference = {str(k).strip().lower(): v for k, v in halal_svm.ecode_dict.items()}
     threshold = settings.halal_confidence_threshold
     rules = load_rules(settings.ingredient_reference_path)
+    known_halal = load_known_halal(settings.known_halal_path)
 
     def classify_one(ingredient: str) -> Dict[str, Any]:
+        if ingredient.endswith(OUTSIDE_TAG):
+            # found outside the ingredient list ("may contain", "no pork"...): context unknown, so staff decide
+            base = classify_one(ingredient[: -len(OUTSIDE_TAG)].strip())
+            status = DOUBTFUL if base["status"] == NON_HALAL else base["status"]
+            return {**base, "ingredient": ingredient, "status": status, "source": f"outside_list:{base['source']}"}
         for cand in _reference_candidates(ingredient):
             if cand in reference:
                 return {"ingredient": ingredient, "status": normalize_status(reference[cand]),
@@ -116,6 +129,10 @@ def make_classifier(settings):
         if rule:
             return {"ingredient": ingredient, "status": rule.status, "confidence": 100.0,
                     "source": f"keyword:{rule.term}"}
+        known = match_known_halal(ingredient, known_halal)   # only after haram/doubtful keywords had their say
+        if known:
+            return {"ingredient": ingredient, "status": HALAL, "confidence": 100.0,
+                    "source": f"known_halal:{known.term}"}
         if not any(tok in vocab for tok in analyzer(ingredient)):
             return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 0.0, "source": "no_known_terms"}
         scores = model.decision_function([ingredient])[0]
@@ -125,6 +142,11 @@ def make_classifier(settings):
         if confidence < threshold:
             return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": round(confidence * 100, 2),
                     "source": "svm_low_confidence"}
+        if label == NON_HALAL:
+            # SVM alone is not proof of haram: it called yeast / potassium citrate / acesulfame K haram at 100%.
+            # Only the E-code table or keyword list may reject automatically; this goes to staff instead.
+            return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": round(confidence * 100, 2),
+                    "source": "svm_haram_unconfirmed"}
         return {"ingredient": ingredient, "status": label, "confidence": round(confidence * 100, 2),
                 "source": "svm"}
 
