@@ -25,26 +25,35 @@ SYSTEM_PROMPT = (
 )
 
 _RETRY_STATUS = (429, 500, 502, 503, 504)
-_CODE_RE = re.compile(r"(?:ins|e)\s*-?\s*(\d{3,4})", re.IGNORECASE)
+# "INS"/"E" must not follow another Latin letter ("Date 2025", "proteins 300" are not codes) and the number must
+# not continue ("E 20251"). A Thai letter right before "INS" is fine: labels often have no space there.
+_CODE_RE = re.compile(r"(?<![a-z])(?:ins|e)\s*-?\s*(\d{3,4})(?!\d)", re.IGNORECASE)
 
 
 class _Retryable(Exception):
     pass
 
 
-def codes_preserved(source: str, translated: str) -> bool:
-    """Every INS/E code number in the source must still appear in the translation."""
+def missing_codes(source: str, translated: str) -> list:
+    """INS/E code numbers found in the source but not in the translation (sorted)."""
     wanted = {m.group(1) for m in _CODE_RE.finditer(source)}
     found = {m.group(1) for m in _CODE_RE.finditer(translated)}
-    return wanted <= found
+    return sorted(wanted - found)
+
+
+def codes_preserved(source: str, translated: str) -> bool:
+    """Every INS/E code number in the source must still appear in the translation."""
+    return not missing_codes(source, translated)
 
 
 def typhoon_translate(text: str, *, api_key: str, base_url: str, model: str, timeout: float = 60,
-                      post: Optional[Callable] = None, sleep: Callable = time.sleep, max_attempts: int = 3) -> str:
+                      post: Optional[Callable] = None, sleep: Callable = time.sleep, max_attempts: int = 3,
+                      hint: Optional[str] = None) -> str:
     post = post or requests.post
     url = f"{base_url.rstrip('/')}/chat/completions"
+    system = SYSTEM_PROMPT + (f" {hint}" if hint else "")
     payload = {"model": model, "temperature": 0, "max_tokens": 2048,
-               "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": text}]}
+               "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}]}
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     last: Optional[Exception] = None
     for attempt in range(1, max_attempts + 1):
@@ -64,8 +73,14 @@ def typhoon_translate(text: str, *, api_key: str, base_url: str, model: str, tim
     raise RuntimeError(f"Typhoon translation failed after {max_attempts} attempts: {last}")
 
 
+def code_hint(missing: list) -> str:
+    return ("The source contains these INS/E code numbers, and every one must appear in your translation "
+            f"exactly as INS followed by the number: {', '.join(missing)}.")
+
+
 class Translator:
-    def __init__(self, primary: Callable[[str], str], fallback: Optional[Callable[[str], str]] = None,
+    """primary(text, hint=None) -> English; fallback(text) -> English."""
+    def __init__(self, primary: Callable[..., str], fallback: Optional[Callable[[str], str]] = None,
                  cache_path: Optional[str] = None):
         self.primary, self.fallback = primary, fallback
         self.cache_path = Path(cache_path) if cache_path else None
@@ -102,10 +117,15 @@ class Translator:
         problem = None
         try:
             out = self.primary(text)
-            if codes_preserved(text, out):
+            missing = missing_codes(text, out)
+            if missing:
+                # one more try, naming the codes it dropped, before giving up on the primary translator
+                out = self.primary(text, hint=code_hint(missing))
+                missing = missing_codes(text, out)
+            if not missing:
                 self._cache_write(key, out)
                 return out
-            problem = "translation dropped an INS/E code"
+            problem = f"translation dropped INS/E code(s) {', '.join(missing)}"
         except Exception as exc:
             problem = f"{type(exc).__name__}: {exc}"
         logger.warning("Primary translator unusable (%s)", problem)
@@ -119,10 +139,10 @@ class Translator:
 def build_translator(settings, fallback: Optional[Callable[[str], str]] = None) -> Translator:
     api_key = os.getenv("TYPHOON_OCR_API_KEY", "")
 
-    def primary(text: str) -> str:
+    def primary(text: str, hint: Optional[str] = None) -> str:
         if not api_key:
             raise RuntimeError("TYPHOON_OCR_API_KEY is not set")
         return typhoon_translate(text, api_key=api_key, base_url=settings.typhoon_base_url,
-                                 model=settings.typhoon_text_model, timeout=settings.translation_timeout)
+                                 model=settings.typhoon_text_model, timeout=settings.translation_timeout, hint=hint)
 
     return Translator(primary, fallback, settings.translation_cache_path)
