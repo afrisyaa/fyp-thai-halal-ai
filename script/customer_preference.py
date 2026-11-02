@@ -44,3 +44,4 @@ def analyze_customer_preferences(review_df, selected_category):
         print("No positive reviews found")
 
     
+    return adjective_list

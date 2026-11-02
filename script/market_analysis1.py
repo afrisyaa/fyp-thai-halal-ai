@@ -150,7 +150,7 @@ def analyze_market(ingredient_text, category=None):
     )
 
     #17. customer preference
-    analyze_customer_preferences(
+    top_preferences = analyze_customer_preferences(
         review_df,
         selected_category
     )
@@ -165,6 +165,10 @@ def analyze_market(ingredient_text, category=None):
         "demand_score": float(demand_score),
         "competition_score": float(competition_score),
         "marketability_score": float(marketability_score),
-        "marketability_status": marketability_status
+        "marketability_status": marketability_status,
+        # not stored in MySQL; given to the recommendation so it can use real data instead of guessing
+        "suggested_price_min": float(suggested_price_minus),
+        "suggested_price_max": float(suggested_price_plus),
+        "top_preferences": list(top_preferences or [])
     }
 

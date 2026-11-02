@@ -181,5 +181,10 @@ def make_market_analyzer():
                 raise ValueError(f"Market metric {k} is not a finite number")
             out[k] = round(v, 2)
         out["marketability_status"] = str(raw["marketability_status"])
+        # optional extras for the recommendation prompt (not MySQL columns)
+        for k in ("suggested_price_min", "suggested_price_max"):
+            if k in raw and math.isfinite(float(raw[k])):
+                out[k] = round(float(raw[k]), 2)
+        out["top_preferences"] = [str(w) for w in raw.get("top_preferences") or []]
         return out
     return analyze
