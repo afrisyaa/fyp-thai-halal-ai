@@ -55,11 +55,19 @@ def make_text_processor(settings):
     return process
 
 
+_ECODE_RE = re.compile(r"^(?:ins|e)\s*-?\s*(\d{3,4}[a-z]?)$")
+
+
+def is_ecode(ingredient: str) -> bool:
+    """True when the whole ingredient is an E/INS code such as 'INS 451', 'e-150d' or 'E1442'."""
+    return bool(_ECODE_RE.match(ingredient.strip().lower()))
+
+
 def _reference_candidates(ingredient: str) -> List[str]:
     """Spelling variants to look up in the E-code table (its exact key format is unknown to me)."""
     base = ingredient.strip().lower()
     cands = [base, base.replace(" ", "")]
-    m = re.match(r"^(?:ins|e)\s*-?\s*(\d{3,4}[a-z]?)$", base)
+    m = _ECODE_RE.match(base)
     if m:
         code = m.group(1)
         cands += [f"e{code}", f"ins {code}", f"ins{code}", code]
@@ -67,7 +75,8 @@ def _reference_candidates(ingredient: str) -> List[str]:
 
 
 def make_classifier(settings):
-    """Order of evidence: E-code table -> keyword reference (reference/ingredient_reference.csv) -> SVM.
+    """Order of evidence: E-code table -> unknown E/INS code (Doubtful) -> keyword reference
+    (reference/ingredient_reference.csv) -> SVM.
     Reuses halal_svm.model and halal_svm.ecode_dict but fixes three weaknesses of check_halal():
        1. unseen words give an all-zero TF-IDF vector -> the SVM would answer from its intercept alone;
           such ingredients are now marked Doubtful ("no_known_terms").
@@ -88,6 +97,10 @@ def make_classifier(settings):
             if cand in reference:
                 return {"ingredient": ingredient, "status": normalize_status(reference[cand]),
                         "confidence": 100.0, "source": "reference"}
+        # decision B: a code missing from ecodes.csv is unknown evidence, never left to the SVM (which said Halal)
+        if is_ecode(ingredient):
+            return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 0.0,
+                    "source": "ecode_not_in_reference"}
         rule = match_reference(ingredient, rules)        # keyword reference beats the SVM
         if rule:
             return {"ingredient": ingredient, "status": rule.status, "confidence": 100.0,
