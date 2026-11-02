@@ -2,7 +2,27 @@
 for what is returned; the checkpoint store only holds the paused graph state."""
 import hashlib
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+
+_REASONS = {
+    "svm_haram_unconfirmed": "The ML model predicted haram, but no reference list confirms it. Please check.",
+    "svm_low_confidence": "The ML model was not confident about this ingredient.",
+    "no_known_terms": "The ingredient name is not recognised (may be OCR/translation noise).",
+    "ecode_not_in_reference": "This E/INS code is not in the E-code reference table.",
+    "reference": "The E-code reference table lists this code as doubtful.",
+}
+
+
+def explain_source(source: Optional[str]) -> str:
+    """Plain-language reason for staff, from ingredient_results.evidence_source."""
+    if not source:
+        return "No reason recorded (assessed before evidence tracking was added)."
+    if source.startswith("outside_list:"):
+        return ("Found outside the ingredient list (e.g. allergen or marketing text); check the label context. "
+                + explain_source(source.split(":", 1)[1]))
+    if source.startswith("keyword:"):
+        return f"Matches '{source.split(':', 1)[1]}' in the reference list; its origin must be verified."
+    return _REASONS.get(source, source)
 
 
 class HalalInsightService:
@@ -48,9 +68,11 @@ class HalalInsightService:
         return self.repo.list_pending()
 
     def review_details(self, product_id: int) -> Dict[str, Any]:
-        """What a staff member needs to see: original OCR text vs. processed result + doubtful ingredients."""
-        return {**self.repo.get_product_summary(product_id),
-                "doubtful_ingredients": self.repo.get_doubtful_ingredients(product_id)}
+        """What a staff member needs to see: original OCR text vs. processed result + doubtful ingredients
+        with the reason each one is doubtful."""
+        doubtful = [{**row, "reason": explain_source(row.get("evidence_source"))}
+                    for row in self.repo.get_doubtful_ingredients(product_id)]
+        return {**self.repo.get_product_summary(product_id), "doubtful_ingredients": doubtful}
 
     def submit_staff_decision(self, product_id: int, staff_id: int, decision: str, remarks: str = "") -> Dict[str, Any]:
         from langgraph.types import Command

@@ -111,9 +111,10 @@ class Repository:
         with self._tx() as cur:
             cur.execute("DELETE FROM ingredient_results WHERE product_id=%s", (product_id,))
             cur.executemany(
-                "INSERT INTO ingredient_results (product_id, ingredient_name, predicted_status, confidence_score) "
-                "VALUES (%s,%s,%s,%s)",
-                [(product_id, r["ingredient"], r["status"], float(r["confidence"])) for r in results])
+                "INSERT INTO ingredient_results (product_id, ingredient_name, predicted_status, confidence_score,"
+                " evidence_source) VALUES (%s,%s,%s,%s,%s)",
+                [(product_id, r["ingredient"], r["status"], float(r["confidence"]), r.get("source"))
+                 for r in results])
             cur.execute(
                 "UPDATE products SET raw_ocr_text=%s, translated_text=%s, ingredient_text=%s, overall_status=%s "
                 "WHERE product_id=%s",
@@ -162,7 +163,7 @@ class Repository:
 
     def get_doubtful_ingredients(self, product_id: int) -> List[Dict[str, Any]]:
         with self._tx() as cur:
-            cur.execute("SELECT ingredient_name, confidence_score FROM ingredient_results "
+            cur.execute("SELECT ingredient_name, confidence_score, evidence_source FROM ingredient_results "
                         "WHERE product_id=%s AND predicted_status='Doubtful'", (product_id,))
             return cur.fetchall()
 
