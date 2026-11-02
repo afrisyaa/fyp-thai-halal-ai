@@ -4,6 +4,7 @@ import unittest
 
 import requests
 
+from workflow.cache import text_sha256
 from workflow.translation import Translator, codes_preserved, missing_codes, typhoon_translate
 
 
@@ -122,6 +123,23 @@ class TranslatorTests(unittest.TestCase):
         self.assertEqual(t("สาร (INS 330)"), "acidity regulator (INS 330)")
         self.assertIsNone(primary.hints[0])
         self.assertIn("330", primary.hints[1])
+
+    def test_invented_codes_retried_then_removed(self):
+        # real case, label 8850096848510: the Thai text has no preservatives at all
+        src = "น้ำนมอัลมอนด์ 99.3%, วัตถุเจือปนอาหาร (INS 332), แต่งกลิ่นเลียนธรรมชาติ"
+        bad = "almond milk 99.3%, food additive (INS 332), natural flavoring, preservatives (E202, E211, E218)."
+        primary = primary_returning(bad, bad)
+        out = Translator(primary, fallback=lambda s: self.fail("fallback should not be needed"))(src)
+        self.assertEqual(out, "almond milk 99.3%, food additive (INS 332), natural flavoring, preservatives.")
+        self.assertIn("NOT in the source", primary.hints[1])
+        self.assertIn("202", primary.hints[1])
+
+    def test_bad_cached_translation_is_not_reused(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.json")
+            Translator(lambda s, hint=None: "salt (E218)", cache_path=path).cache.set(text_sha256("เกลือ"), "salt (E218)")
+            out = Translator(lambda s, hint=None: "salt", cache_path=path)("เกลือ")
+        self.assertEqual(out, "salt")
 
     def test_falls_back_when_code_still_dropped_after_hint(self):
         primary = primary_returning("acidity regulator", "acidity regulator again")

@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "You translate Thai food-packaging ingredient text into English. "
-    "Translate faithfully and completely. Keep numbers, percentages, INS and E codes exactly as written. "
+    "Translate faithfully and completely. Keep numbers, percentages, INS and E codes exactly as written, "
+    "and never add an INS or E code that is not in the source. "
     "Do not add, remove, merge, explain or guess ingredients. Do not add notes. "
     "Output only the English translation."
 )
@@ -33,16 +34,23 @@ class _Retryable(Exception):
     pass
 
 
+def _codes(text: str) -> set:
+    return {m.group(1) for m in _CODE_RE.finditer(text)}
+
+
 def missing_codes(source: str, translated: str) -> list:
     """INS/E code numbers found in the source but not in the translation (sorted)."""
-    wanted = {m.group(1) for m in _CODE_RE.finditer(source)}
-    found = {m.group(1) for m in _CODE_RE.finditer(translated)}
-    return sorted(wanted - found)
+    return sorted(_codes(source) - _codes(translated))
+
+
+def added_codes(source: str, translated: str) -> list:
+    """INS/E code numbers the translator INVENTED (seen: 'preservatives (E202, E211, E218)' on a label with none)."""
+    return sorted(_codes(translated) - _codes(source))
 
 
 def codes_preserved(source: str, translated: str) -> bool:
-    """Every INS/E code number in the source must still appear in the translation."""
-    return not missing_codes(source, translated)
+    """The translation has exactly the INS/E code numbers of the source: none dropped, none invented."""
+    return not missing_codes(source, translated) and not added_codes(source, translated)
 
 
 def typhoon_translate(text: str, *, api_key: str, base_url: str, model: str, timeout: float = 60,
@@ -72,9 +80,29 @@ def typhoon_translate(text: str, *, api_key: str, base_url: str, model: str, tim
     raise RuntimeError(f"Typhoon translation failed after {max_attempts} attempts: {last}")
 
 
-def code_hint(missing: list) -> str:
-    return ("The source contains these INS/E code numbers, and every one must appear in your translation "
-            f"exactly as INS followed by the number: {', '.join(missing)}.")
+def code_hint(missing: list, added: list = ()) -> str:
+    parts = []
+    if missing:
+        parts.append("The source contains these INS/E code numbers, and every one must appear in your translation "
+                     f"exactly as INS followed by the number: {', '.join(missing)}.")
+    if added:
+        parts.append(f"These codes are NOT in the source; do not write them: {', '.join(added)}.")
+    return " ".join(parts)
+
+
+def strip_codes(text: str, numbers: list) -> str:
+    """Delete the given INS/E codes; an empty '()' left behind is removed too."""
+    out = _CODE_RE.sub(lambda m: "" if m.group(1) in numbers else m.group(0), text)
+    out = re.sub(r"\(\s*(?:,\s*)*\)", "", out)
+    return re.sub(r"\s+([,.])", r"\1", re.sub(r"(?:,\s*){2,}", ", ", out)).strip()
+
+
+def _code_problem(source: str, translated: str) -> Optional[str]:
+    missing, added = missing_codes(source, translated), added_codes(source, translated)
+    if not missing and not added:
+        return None
+    return "; ".join(p for p in (f"dropped INS/E code(s) {', '.join(missing)}" if missing else "",
+                                 f"invented INS/E code(s) {', '.join(added)}" if added else "") if p)
 
 
 class Translator:
@@ -87,20 +115,23 @@ class Translator:
     def __call__(self, text: str) -> str:
         key = text_sha256(text)
         cached = self.cache.get(key)
-        if cached:
+        if cached and codes_preserved(text, cached):     # translations cached before this check are re-checked
             return cached
         problem = None
         try:
             out = self.primary(text)
-            missing = missing_codes(text, out)
-            if missing:
-                # one more try, naming the codes it dropped, before giving up on the primary translator
-                out = self.primary(text, hint=code_hint(missing))
-                missing = missing_codes(text, out)
-            if not missing:
+            if not codes_preserved(text, out):
+                # one more try, naming the dropped / invented codes, before giving up on the primary translator
+                out = self.primary(text, hint=code_hint(missing_codes(text, out), added_codes(text, out)))
+            if not missing_codes(text, out) and added_codes(text, out):
+                # only invented codes left: remove them rather than fail over to the rate-limited Google
+                logger.warning("Removed invented INS/E code(s) %s from translation", added_codes(text, out))
+                out = strip_codes(out, added_codes(text, out))
+            problem = _code_problem(text, out)
+            if problem is None:
                 self.cache.set(key, out)
                 return out
-            problem = f"translation dropped INS/E code(s) {', '.join(missing)}"
+            problem = f"translation {problem}"
         except Exception as exc:
             problem = f"{type(exc).__name__}: {exc}"
         logger.warning("Primary translator unusable (%s)", problem)
