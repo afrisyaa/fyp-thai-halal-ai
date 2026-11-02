@@ -6,7 +6,7 @@ from market_scoring import *
 from customer_preference import analyze_customer_preferences
 
 
-def analyze_market(ingredient_text):
+def analyze_market(ingredient_text, category=None):
 
     #1. load dataset
     product_df = pd.read_csv("dataset/product.csv", encoding="latin1")
@@ -64,7 +64,8 @@ def analyze_market(ingredient_text):
     print("Category metrics calculated!")
 
     #5. detect category
-    selected_category = detect_category(ingredient_text)
+    # use the category already decided by the workflow; only predict if none was supplied
+    selected_category = category if category else detect_category(ingredient_text)
 
     print("\nDetected Category:", selected_category)
 
@@ -78,9 +79,14 @@ def analyze_market(ingredient_text):
     )
 
     #8. selected category data
-    selected_category_metrics = category_metrics[
+    matched = category_metrics[
         category_metrics['Category Path'] == selected_category
-    ].iloc[0]
+    ]
+    if matched.empty:
+        raise ValueError(
+            f"Category '{selected_category}' has no usable market data after cleaning"
+        )
+    selected_category_metrics = matched.iloc[0]
     # average category price
     avg_price = selected_category_metrics['average_price']
 
@@ -152,13 +158,13 @@ def analyze_market(ingredient_text):
     #IMPORTANT
     return {
         "category": selected_category,
-        "average_price": avg_price,
-        "average_rating": rating_score,
-        "trend_score": trend_score,
-        "sentiment_score": percentage_sentiment,
-        "demand_score": demand_score,
-        "competition_score": competition_score,
-        "marketability_score": marketability_score,
+        "average_price": float(avg_price),
+        "average_rating": float(rating_score),
+        "trend_score": float(trend_score),
+        "sentiment_score": float(percentage_sentiment),
+        "demand_score": float(demand_score),
+        "competition_score": float(competition_score),
+        "marketability_score": float(marketability_score),
         "marketability_status": marketability_status
     }
 

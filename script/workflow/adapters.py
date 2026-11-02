@@ -1,0 +1,139 @@
+"""Thin adapters around YOUR existing modules (ocr_test, halal_svm, category_svm, market_analysis1).
+Imports are lazy because halal_svm / category_svm train their SVMs at import time.
+"""
+import math
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+from .reference import load_rules, match_reference
+from .status import DOUBTFUL, normalize_status
+from .translation import build_translator
+
+def lazy(factory):
+    """Build the real function on first use. Commands that never reach a stage (pending, review) stay fast,
+    and a resumed workflow only loads the models for the stages it still has to run."""
+    holder = {}
+
+    def call(*args, **kwargs):
+        if "fn" not in holder:
+            holder["fn"] = factory()          # not cached if it raises, so the next call retries
+        return holder["fn"](*args, **kwargs)
+    return call
+
+
+MARKET_KEYS = ("average_price", "average_rating", "trend_score", "sentiment_score", "demand_score",
+               "competition_score", "marketability_score", "marketability_status")
+
+
+def make_ocr(settings):
+    from ocr_test import extract_text
+
+    def ocr(image_path: str) -> str:
+        p = Path(image_path)
+        if not p.is_file():
+            raise FileNotFoundError(f"Image not found: {image_path}")
+        if p.suffix.lower() not in settings.allowed_image_extensions:
+            raise ValueError(f"Unsupported image type: {p.suffix}")
+        if p.stat().st_size > settings.max_image_bytes:
+            raise ValueError("Image file is too large")
+        return extract_text(str(p))
+    return ocr
+
+
+def make_text_processor(settings):
+    from ocr_test import clean_text, preprocess_ingredients, translate_text
+
+    # Typhoon (Thai-first LLM) first; Google (deep_translator) only as a short backup
+    translate = build_translator(settings, fallback=lambda t: translate_text(t, max_attempts=2))
+
+    def process(raw_text: str) -> Tuple[str, List[str]]:
+        translated = translate(clean_text(raw_text))
+        joined = preprocess_ingredients(translated)           # returns a ", "-joined string
+        ingredients = [i.strip() for i in joined.split(",") if i.strip()]
+        return translated, ingredients
+    return process
+
+
+def _reference_candidates(ingredient: str) -> List[str]:
+    """Spelling variants to look up in the E-code table (its exact key format is unknown to me)."""
+    base = ingredient.strip().lower()
+    cands = [base, base.replace(" ", "")]
+    m = re.match(r"^(?:ins|e)\s*-?\s*(\d{3,4}[a-z]?)$", base)
+    if m:
+        code = m.group(1)
+        cands += [f"e{code}", f"ins {code}", f"ins{code}", code]
+    return cands
+
+
+def make_classifier(settings):
+    """Order of evidence: E-code table -> keyword reference (reference/ingredient_reference.csv) -> SVM.
+    Reuses halal_svm.model and halal_svm.ecode_dict but fixes three weaknesses of check_halal():
+       1. unseen words give an all-zero TF-IDF vector -> the SVM would answer from its intercept alone;
+          such ingredients are now marked Doubtful ("no_known_terms").
+       2. 3-class decision_function returns an array; abs(array)[0] was wrong.
+       3. labels are normalised so 'haram' can never reach a Halal/Non-Halal/Doubtful ENUM unconverted.
+    """
+    import halal_svm
+    model = halal_svm.model
+    tfidf = model.named_steps["tfidf"]
+    analyzer = tfidf.build_analyzer()
+    vocab = tfidf.vocabulary_
+    reference = {str(k).strip().lower(): v for k, v in halal_svm.ecode_dict.items()}
+    threshold = settings.halal_confidence_threshold
+    rules = load_rules(settings.ingredient_reference_path)
+
+    def classify_one(ingredient: str) -> Dict[str, Any]:
+        for cand in _reference_candidates(ingredient):
+            if cand in reference:
+                return {"ingredient": ingredient, "status": normalize_status(reference[cand]),
+                        "confidence": 100.0, "source": "reference"}
+        rule = match_reference(ingredient, rules)        # keyword reference beats the SVM
+        if rule:
+            return {"ingredient": ingredient, "status": rule.status, "confidence": 100.0,
+                    "source": f"keyword:{rule.term}"}
+        if not any(tok in vocab for tok in analyzer(ingredient)):
+            return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 0.0, "source": "no_known_terms"}
+        scores = model.decision_function([ingredient])[0]
+        score = abs(float(scores)) if getattr(scores, "ndim", 0) == 0 else float(max(scores))
+        confidence = min(abs(score) / 2, 1.0)
+        label = normalize_status(model.predict([ingredient])[0])
+        if confidence < threshold:
+            return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": round(confidence * 100, 2),
+                    "source": "svm_low_confidence"}
+        return {"ingredient": ingredient, "status": label, "confidence": round(confidence * 100, 2),
+                "source": "svm"}
+
+    return lambda ingredients: [classify_one(i) for i in ingredients]
+
+
+def make_categorizer():
+    import category_svm
+    known = set(category_svm.model.named_steps["classifier"].classes_)
+
+    def categorize(product_name: str, ingredients_text: str) -> str:
+        # the model was trained on "Product Title + Ingredients", so predict from the same shape
+        category = category_svm.detect_category(f"{product_name} {ingredients_text}")
+        if not category or category not in known:
+            raise ValueError(f"Predicted category is not a known category: {category!r}")
+        return str(category)
+    return categorize
+
+
+def make_market_analyzer():
+    from market_analysis1 import analyze_market          # patched version: accepts category=
+
+    def analyze(ingredients_text: str, category: str) -> Dict[str, Any]:
+        raw = analyze_market(ingredients_text, category=category)
+        missing = [k for k in MARKET_KEYS if k not in raw]
+        if missing:
+            raise ValueError(f"Market analysis missing fields: {missing}")
+        out: Dict[str, Any] = {}
+        for k in MARKET_KEYS[:-1]:
+            v = float(raw[k])
+            if math.isnan(v) or math.isinf(v):
+                raise ValueError(f"Market metric {k} is not a finite number")
+            out[k] = round(v, 2)
+        out["marketability_status"] = str(raw["marketability_status"])
+        return out
+    return analyze

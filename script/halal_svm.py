@@ -1,5 +1,6 @@
 import pandas as pd
 import re
+import os
 
 # OCR
 from typhoon_ocr import ocr_document
@@ -117,7 +118,7 @@ def extract_text(image_path):
         model="typhoon-ocr",
         figure_language="Thai",
         task_type="v1.5",
-        api_key="sk-kNWbdtO81BBUEUMvMBLq6D8M6jfD7qJLi9tYCb49Zncv8frW"
+        api_key=os.environ["TYPHOON_OCR_API_KEY"]
     )
 
     print("\nRaw OCR Text:\n")

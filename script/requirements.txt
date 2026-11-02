@@ -1,0 +1,15 @@
+langgraph
+langgraph-checkpoint-sqlite
+langchain-core
+langchain-ollama
+pydantic>=2
+mysql-connector-python
+python-dotenv
+pandas
+scikit-learn
+nltk
+pytrends
+deep-translator
+typhoon-ocr
+pytest
+requests

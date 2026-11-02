@@ -1,6 +1,8 @@
 from typhoon_ocr import ocr_document
 from deep_translator import GoogleTranslator
+import os
 import re
+import time
 
 # =========================
 # 1. OCR FUNCTION
@@ -13,7 +15,7 @@ def extract_text(image_path):
         model="typhoon-ocr",
         figure_language="Thai",
         task_type="v1.5",
-        api_key="sk-kNWbdtO81BBUEUMvMBLq6D8M6jfD7qJLi9tYCb49Zncv8frW"
+        api_key=os.environ["TYPHOON_OCR_API_KEY"]
     )
 
     return text
@@ -38,14 +40,22 @@ def clean_text(text):
 # 3. TRANSLATE FUNCTION
 # =========================
 
-def translate_text(text):
+def translate_text(text, max_attempts=4):
+    # The free Google endpoint rate-limits; retry with growing waits instead of crashing.
+    from deep_translator.exceptions import TooManyRequests
 
-    translated = GoogleTranslator(
-        source='th',
-        target='en'
-    ).translate(text)
+    translator = GoogleTranslator(source='th', target='en')
 
-    return translated
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return translator.translate(text)
+        except TooManyRequests:
+            if attempt == max_attempts:
+                raise
+            wait = 5 * attempt  # 5s, 10s, 15s
+            print(f"Translator rate-limited; retrying in {wait}s "
+                  f"(attempt {attempt}/{max_attempts})", flush=True)
+            time.sleep(wait)
 
 # =========================
 # 4. PREPROCESS INGREDIENTS
@@ -81,23 +91,46 @@ def preprocess_ingredients(text):
         "important ingredients",
         "important components",
         "approximately",
-        "image"
+        "image",
+        # label words / descriptors seen on real labels (Typhoon translation wording)
+        "key ingredients",
+        "key components",
+        "main ingredients",
+        "main components",
+        "allergen information",
+        "produced using",
+        "produced from",
+        "made from",
+        "made with",
+        "derived from",
+        "microorganisms",
+        "microorganism",
+        "sugar substitute",
+        "sweeteners",
+        "sweetener"
     ]
 
-    for word in remove_words:
-        text = text.replace(word, "")
+    # longest phrase first, so "key ingredients" is removed before the shorter "ingredients"
+    for word in sorted(set(w.lower() for w in remove_words), key=len, reverse=True):
+        # whole-word match only: plain str.replace("and", "") used to damage words like "sandwich"
+        text = re.sub(rf"\b{re.escape(word)}\b", "", text)
 
-    # remove percentages
-    text = re.sub(r"\d+\.\d+%", "", text)
+    # remove percentages (85%, 1.6%)
+    text = re.sub(r"\d+(\.\d+)?\s*%", "", text)
 
-    # remove brackets
-    text = re.sub(r"\(.*?\)", "", text)
+    # remove brackets, but keep INS / E-codes written inside them (needed for the E-code check)
+    text = re.sub(r"\(\s*((?:ins|e)\s*\d{3,4}[a-z]?)\s*\)", r", \1, ", text)
+    # other bracket contents are real ingredients too ("sweetener (sucralose)"), so keep them as items
+    text = text.replace("(", ",").replace(")", ",")
 
     # clean INS codes
     text = re.sub(r"ins\s*(\d+)", r"INS \1", text)
 
-    #replace "/" with ","
-    text = text.replace("/", ",")
+    # remove registration numbers such as 73-1-08050-6-0001
+    text = re.sub(r"\b\d+(?:-\d+){2,}\b", " ", text)
+
+    #replace "/" ":" ";" with ","
+    text = text.replace("/", ",").replace(":", ",").replace(";", ",")
 
     # remove weird symbols
     text = re.sub(r"[^a-zA-Z0-9,\s]", " ", text)
@@ -136,7 +169,8 @@ def preprocess_ingredients(text):
 
 if __name__ == "__main__":
 
-    image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\thai_ingredient_dataset\8850987101489.jpg"
+    import sys
+    image_path = sys.argv[1]
 
     # OCR
     raw_text = extract_text(image_path)

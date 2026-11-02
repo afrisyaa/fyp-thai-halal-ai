@@ -1,0 +1,27 @@
+term,status,note
+gelatin,doubtful,Animal origin (pork/beef/fish) or plant; source must be verified
+gelatine,doubtful,Same as gelatin
+rennet,doubtful,Animal or microbial/vegetable origin
+lipase,doubtful,Animal or microbial origin
+pepsin,doubtful,Usually animal (often pork) origin
+l-cysteine,doubtful,Human hair / feather / synthetic origin
+animal fat,doubtful,Halal only if from properly slaughtered animals
+animal oil,doubtful,Halal only if from properly slaughtered animals
+emulsifier,doubtful,Generic term; plant or animal origin
+mono and diglycerides,doubtful,Plant or animal origin
+mono diglycerides,doubtful,Same (the word 'and' is removed during text cleaning)
+monoglyceride,doubtful,Plant or animal origin
+diglyceride,doubtful,Plant or animal origin
+carmine,haram,Insect-derived dye; consistent with E120 in ecodes.csv (confirm with supervisor)
+cochineal,haram,Same as carmine
+pork,haram,Swine
+lard,haram,Swine fat
+bacon,haram,Swine
+swine,haram,Swine
+pig,haram,Swine
+wine,haram,Alcoholic beverage (note: also matches wine vinegar; confirm with supervisor)
+beer,haram,Alcoholic beverage
+rum,haram,Alcoholic beverage
+whisky,haram,Alcoholic beverage
+brandy,haram,Alcoholic beverage
+liquor,haram,Alcoholic beverage

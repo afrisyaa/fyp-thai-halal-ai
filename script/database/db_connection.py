@@ -1,13 +1,18 @@
 import mysql.connector
+from config import get_settings
 
 def connect_db():
 
+    # credentials come from script/.env (never hardcode the password here)
+    settings = get_settings()
+
     try:
         connection = mysql.connector.connect(
-            host="localhost",
-            user="root",
-            password="Melaka@1",
-            database="halalinsight_db"
+            host=settings.mysql_host,
+            port=settings.mysql_port,
+            user=settings.mysql_user,
+            password=settings.mysql_password,
+            database=settings.mysql_database
         )
 
         print("Database Connected Successfully!")
