@@ -14,7 +14,10 @@ E132,Indigo Carmine / Idigotine,doubtful
 E140,Chlorophyll,halal
 E141,Copper Complex of Chlorophyll,halal
 E142,Green S / Acid Brilliant Green BS,doubtful
-E150(a-d),Caramel Color/with chemicals,halal
+E150a,Caramel Color/with chemicals,halal
+E150b,Caramel Color/with chemicals,halal
+E150c,Caramel Color/with chemicals,halal
+E150d,Caramel Color/with chemicals,halal
 E151,Black PN / Brilliant Black BN,doubtful
 E153,Carbon Black / Vegetable Carbon (Charcoal),doubtful
 E160a,"Alpha, Beta, Gamma",doubtful
