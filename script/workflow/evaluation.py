@@ -13,14 +13,22 @@ def expected_from_folder(name: str) -> Optional[str]:
     return _FOLDER_MAP.get(name.strip().lower().replace("_", "-").replace(" ", "-"))
 
 
+def _describe(r: Dict) -> str:
+    """'salt [Doubtful/svm_low_confidence 41.5]' -- confidence only when the classifier gave one."""
+    conf = r.get("confidence")
+    return f"{r['ingredient']} [{r['status']}/{r.get('source', '')}{'' if conf is None else f' {conf}'}]"
+
+
 def evaluate_image(path, expected: str, ocr: Callable, process: Callable, classify: Callable) -> Dict:
     row = {"file": str(path), "expected": expected, "predicted": "", "match": "", "n_ingredients": 0,
-           "doubtful": "", "non_halal": "", "detail": "", "error": ""}
+           "doubtful": "", "non_halal": "", "detail": "", "error": "", "raw_ocr": "", "translated": ""}
     try:
         raw = ocr(str(path))
         if not raw or not raw.strip():
             raise ValueError("OCR returned no text")
-        _, ingredients = process(raw)
+        row["raw_ocr"] = raw                       # kept even if a later stage fails, for offline debugging
+        translated, ingredients = process(raw)
+        row["translated"] = translated
         if not ingredients:
             raise ValueError("no ingredients extracted")
         results: List[Dict] = classify(ingredients)
@@ -29,7 +37,7 @@ def evaluate_image(path, expected: str, ocr: Callable, process: Callable, classi
             predicted=predicted, match=str(predicted == expected), n_ingredients=len(results),
             doubtful="; ".join(r["ingredient"] for r in results if r["status"] == DOUBTFUL),
             non_halal="; ".join(r["ingredient"] for r in results if r["status"] == NON_HALAL),
-            detail="; ".join(f"{r['ingredient']} [{r['status']}/{r.get('source', '')}]" for r in results))
+            detail="; ".join(_describe(r) for r in results))
     except Exception as exc:  # one bad image must not stop the batch
         row["error"] = f"{type(exc).__name__}: {exc}"
     return row

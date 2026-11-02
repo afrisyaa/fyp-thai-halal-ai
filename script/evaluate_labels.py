@@ -17,7 +17,8 @@ from workflow import adapters
 from workflow.evaluation import evaluate_image, expected_from_folder, summarize
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
-COLUMNS = ["file", "old_label", "new_prediction", "agrees", "n_ingredients", "doubtful", "non_halal", "detail", "error"]
+COLUMNS = ["file", "old_label", "new_prediction", "agrees", "n_ingredients", "doubtful", "non_halal", "detail", "error",
+           "raw_ocr", "translated"]
 RENAME = {"expected": "old_label", "predicted": "new_prediction", "match": "agrees"}
 
 

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+from .cache import JsonCache, file_sha256
 from .reference import load_rules, match_reference
 from .status import DOUBTFUL, normalize_status
 from .translation import build_translator
@@ -26,8 +27,11 @@ MARKET_KEYS = ("average_price", "average_rating", "trend_score", "sentiment_scor
                "competition_score", "marketability_score", "marketability_status")
 
 
-def make_ocr(settings):
-    from ocr_test import extract_text
+def make_ocr(settings, extract_text=None):
+    if extract_text is None:
+        from ocr_test import extract_text
+    # keyed by the image bytes, so a renamed copy of the same label is still a cache hit
+    cache = JsonCache(settings.ocr_cache_path)
 
     def ocr(image_path: str) -> str:
         p = Path(image_path)
@@ -37,7 +41,14 @@ def make_ocr(settings):
             raise ValueError(f"Unsupported image type: {p.suffix}")
         if p.stat().st_size > settings.max_image_bytes:
             raise ValueError("Image file is too large")
-        return extract_text(str(p))
+        key = file_sha256(p)
+        cached = cache.get(key)
+        if cached:
+            return cached
+        text = extract_text(str(p))
+        if text and text.strip():                      # never cache an empty OCR result
+            cache.set(key, text)
+        return text
     return ocr
 
 

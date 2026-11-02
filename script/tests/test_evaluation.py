@@ -25,6 +25,19 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual((bad["predicted"], bad["match"]), ("Halal", "False"))
         self.assertIn("a [Halal/svm]", bad["detail"])
 
+    def test_raw_and_translated_text_kept(self):
+        row = self.run_one("Halal", ["Halal", "Halal"])
+        self.assertEqual((row["raw_ocr"], row["translated"]), ("thai", "en"))
+        failed = evaluate_image("x.jpg", "Halal", lambda p: "thai", lambda raw: ("en", []), classify([]))
+        self.assertEqual(failed["raw_ocr"], "thai")             # kept even when a later stage fails
+        self.assertTrue(failed["error"])
+
+    def test_confidence_in_detail(self):
+        row = evaluate_image("x.jpg", "Halal", lambda p: "thai", lambda raw: ("en", ["salt"]),
+                             lambda ings: [{"ingredient": "salt", "status": "Doubtful",
+                                            "source": "svm_low_confidence", "confidence": 41.5}])
+        self.assertEqual(row["detail"], "salt [Doubtful/svm_low_confidence 41.5]")
+
     def test_errors_do_not_stop_the_batch(self):
         def boom(p): raise RuntimeError("ocr down")
         row = self.run_one("Halal", ["Halal", "Halal"], ocr=boom)

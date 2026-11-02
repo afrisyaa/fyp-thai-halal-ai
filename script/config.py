@@ -25,6 +25,7 @@ class Settings:
     typhoon_base_url: str
     typhoon_text_model: str
     translation_cache_path: str
+    ocr_cache_path: str
     translation_timeout: float
     allowed_image_extensions: tuple
     max_image_bytes: int
@@ -45,6 +46,7 @@ def get_settings() -> Settings:
         typhoon_text_model=os.getenv("TYPHOON_TEXT_MODEL", "typhoon-v2.5-30b-a3b-instruct"),
         translation_cache_path=os.getenv(
             "TRANSLATION_CACHE_PATH", str(Path(__file__).parent / ".cache" / "translations.json")),
+        ocr_cache_path=os.getenv("OCR_CACHE_PATH", str(Path(__file__).parent / ".cache" / "ocr.json")),
         translation_timeout=float(os.getenv("TRANSLATION_TIMEOUT", "60")),
         ingredient_reference_path=os.getenv(
             "INGREDIENT_REFERENCE_PATH",
