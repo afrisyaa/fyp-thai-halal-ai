@@ -66,7 +66,7 @@ class OcrCleanupTests(unittest.TestCase):
 class SafetyScanTests(unittest.TestCase):
     def scan(self, full):
         e = extract_ingredient_section(full)
-        return safety_scan(full, e.text, RULES)
+        return safety_scan(e.outside, e.text, RULES)
 
     def test_haram_term_outside_section_is_reported(self):
         found = self.scan("ส่วนประกอบ: แป้งสาลี, น้ำตาล\nข้อมูลสำหรับผู้แพ้อาหาร: อาจมีหมูและน้ำมันหมู")

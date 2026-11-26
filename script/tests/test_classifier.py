@@ -64,9 +64,15 @@ class ClassifierTests(unittest.TestCase):
             self.assertEqual((r["status"], r["source"], r["confidence"]),
                              ("Doubtful", "ecode_not_in_reference", 0.0), code)
 
-    def test_outside_list_items_capped_at_doubtful(self):
+    def test_outside_list_haram_capped_at_doubtful(self):
+        # OCR has invented text outside the list ("pork pieces 9%" on a milk drink): staff check, no auto-reject
         r = self.one(f"lard {OUTSIDE_TAG}")
         self.assertEqual((r["status"], r["source"]), ("Doubtful", "outside_list:keyword:lard"))
+
+    def test_thai_text_and_product_name_haram_still_reject(self):
+        from workflow.extraction import NAME_TAG, THAI_TAG
+        self.assertEqual(self.one(f"lard {THAI_TAG}")["status"], "Non-Halal")
+        self.assertEqual(self.one(f"lard {NAME_TAG}")["status"], "Non-Halal")
         self.assertEqual(self.one(f"INS 330 {OUTSIDE_TAG}")["status"], "Halal")
 
     def test_keyword_haram_still_rejects(self):

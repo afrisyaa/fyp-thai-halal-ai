@@ -20,6 +20,11 @@ def explain_source(source: Optional[str]) -> str:
     """Plain-language reason for staff, from ingredient_results.evidence_source."""
     if not source:
         return "No reason recorded (assessed before evidence tracking was added)."
+    if source.startswith("thai_text:"):
+        return ("Found in the original Thai text of the ingredient list but missing from the English translation. "
+                + explain_source(source.split(":", 1)[1]))
+    if source.startswith("product_name:"):
+        return "Found in the product name. " + explain_source(source.split(":", 1)[1])
     if source.startswith("outside_list:"):
         return ("Found outside the ingredient list (e.g. allergen or marketing text); check the label context. "
                 + explain_source(source.split(":", 1)[1]))

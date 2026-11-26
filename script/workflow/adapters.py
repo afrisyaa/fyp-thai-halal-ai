@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from .cache import JsonCache, file_sha256
-from .extraction import NO_INGREDIENT_LIST, OUTSIDE_TAG, extract_ingredient_section, safety_scan
+from .extraction import (NAME_TAG, NO_INGREDIENT_LIST, OUTSIDE_TAG, THAI_TAG, extract_ingredient_section,
+                         name_scan, safety_scan, thai_cross_check)
 from .reference import load_known_halal, load_rules, match_known_halal, match_reference
 from .risk import hard_risk
 from .status import DOUBTFUL, HALAL, NON_HALAL, normalize_status
@@ -61,14 +62,17 @@ def make_text_processor(settings):
     translate = build_translator(settings, fallback=lambda t: translate_text(t, max_attempts=2))
     rules = load_rules(settings.ingredient_reference_path)
 
-    def process(raw_text: str) -> Tuple[str, List[str]]:
+    def process(raw_text: str, product_name: str = "") -> Tuple[str, List[str]]:
         # translate only the ingredient list, not the nutrition panel / address / storage text around it
         section = extract_ingredient_section(raw_text)
         translated = translate(clean_text(section.text))
         joined = preprocess_ingredients(translated)           # returns a ", "-joined string
         ingredients = [i.strip() for i in joined.split(",") if i.strip()]
+        # safety nets that don't depend on the translation or on OCR finding the list:
+        ingredients += thai_cross_check(section.text, ingredients, rules)   # หมู the translation lost
+        ingredients += name_scan(product_name, rules)                        # "Pork Burger", "Leo Beer"
         if section.found:
-            ingredients += safety_scan(raw_text, section.text, rules)
+            ingredients += safety_scan(section.outside, section.text, rules)
         else:
             # no ingredient heading: the photo may show only the nutrition table or the front of the pack.
             # Whatever is found is still checked, but the product can never be Halal without a visible list.
@@ -120,11 +124,15 @@ def make_classifier(settings):
     def classify_one(ingredient: str) -> Dict[str, Any]:
         if ingredient == NO_INGREDIENT_LIST:
             return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 0.0, "source": "no_ingredient_list"}
-        if ingredient.endswith(OUTSIDE_TAG):
-            # found outside the ingredient list ("may contain", "no pork"...): context unknown, so staff decide
-            base = classify_one(ingredient[: -len(OUTSIDE_TAG)].strip())
-            status = DOUBTFUL if base["status"] == NON_HALAL else base["status"]
-            return {**base, "ingredient": ingredient, "status": status, "source": f"outside_list:{base['source']}"}
+        for tag, prefix in ((OUTSIDE_TAG, "outside_list"), (THAI_TAG, "thai_text"), (NAME_TAG, "product_name")):
+            if ingredient.endswith(tag):
+                # a safety-net find. Denials such as "no pork" are already skipped when it is found.
+                # Thai list text and the product name are evidence: Non-Halal stands. Text OUTSIDE the list is
+                # capped at Doubtful: Typhoon OCR has invented text there ("pork pieces 9%" on a milk drink),
+                # and a hallucination must not reject a halal product without a staff check.
+                base = classify_one(ingredient[: -len(tag)].strip())
+                status = DOUBTFUL if tag == OUTSIDE_TAG and base["status"] == NON_HALAL else base["status"]
+                return {**base, "ingredient": ingredient, "status": status, "source": f"{prefix}:{base['source']}"}
         for cand in _reference_candidates(ingredient):
             if cand in reference:
                 return {"ingredient": ingredient, "status": normalize_status(reference[cand]),

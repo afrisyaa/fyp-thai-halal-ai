@@ -19,9 +19,15 @@ lard,haram,Swine fat
 bacon,haram,Swine
 swine,haram,Swine
 pig,haram,Swine
-wine,haram,Alcoholic beverage (note: also matches wine vinegar; confirm with supervisor)
+wine,haram,Alcoholic beverage (wine vinegar has its own row and wins)
 beer,haram,Alcoholic beverage
 rum,haram,Alcoholic beverage
 whisky,haram,Alcoholic beverage
 brandy,haram,Alcoholic beverage
 liquor,haram,Alcoholic beverage
+ham,haram,Pork leg
+sake,haram,Japanese rice wine
+mirin,haram,Japanese sweet rice wine (contains alcohol)
+wine vinegar,doubtful,Wine turned into vinegar (istihalah) is debated among scholars; staff decide
+alcohol,doubtful,Source unknown from the label: from alcoholic drinks (haram) or synthetic/industrial; staff check with supplier
+ethanol,doubtful,Same as alcohol

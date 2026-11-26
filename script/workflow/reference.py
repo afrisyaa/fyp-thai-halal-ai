@@ -78,10 +78,21 @@ def match_known_halal(ingredient: str, terms: List[Rule], max_extra_words: int =
     return None
 
 
+# phrases that contain a keyword but are not that thing: sugar alcohols (sorbitol, maltitol...) are sweeteners
+_NOT_A_MATCH = re.compile(r"(?<![a-z])sugar alcohols?(?![a-z])")
+
+
 def match_reference(ingredient: str, rules: List[Rule]) -> Optional[Rule]:
-    text = _norm(ingredient)
+    text = _NOT_A_MATCH.sub(" ", _norm(ingredient))
+    hits = [r for r in rules if r.pattern.search(text)]
+    # a longer phrase overrides a word inside it: "wine vinegar" (doubtful) wins over "wine" (haram),
+    # but only when the shorter word appears nowhere else ("wine vinegar, red wine" is still haram)
+    for long in hits:
+        for short in [h for h in hits if h is not long and _norm(h.term) in _norm(long.term).split() + [_norm(long.term)]]:
+            if not short.pattern.search(long.pattern.sub(" ", text)):
+                hits.remove(short)
     best: Optional[Rule] = None
-    for rule in rules:
-        if rule.pattern.search(text) and (best is None or _SEVERITY[rule.status] > _SEVERITY[best.status]):
+    for rule in hits:
+        if best is None or _SEVERITY[rule.status] > _SEVERITY[best.status]:
             best = rule
     return best

@@ -96,7 +96,7 @@ def export(_args):
             "source": source,
             "thai_haram_terms": "|".join(sorted({t for p, t in THAI_HARAM_TERMS.items() if re.search(p, source)})),
             "codes": "|".join(sorted({m.group(1) for m in _CODE_RE.finditer(source)})),
-            "extras": "|".join(safety_scan(raw, section.text, rules) if section.found else []),
+            "extras": "|".join(safety_scan(section.outside, section.text, rules) if section.found else []),
             "thai_only": thai_only if has_reference else "",
             "reference_en": reference if has_reference else "",
         })

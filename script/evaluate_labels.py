@@ -30,7 +30,12 @@ def main():
     ap.add_argument("--out", default="evaluation_results.csv")
     ap.add_argument("--reasoning", action="store_true",
                     help="also run the LLM ingredient review (one Typhoon call per label)")
+    ap.add_argument("--names", default="",
+                    help="CSV with 'file' and 'name' columns, to pass each label's product name (as in the app)")
     args = ap.parse_args()
+    names = {}
+    if args.names:
+        names = {Path(r["file"]).name: r["name"] for r in csv.DictReader(open(args.names, encoding="utf-8-sig"))}
 
     root = Path(args.root)
     if not root.is_dir():
@@ -60,7 +65,8 @@ def main():
 
     rows = []
     for i, (path, expected) in enumerate(jobs, 1):
-        row = evaluate_image(path, expected, ocr, process, classify)
+        name = names.get(path.name, "")
+        row = evaluate_image(path, expected, ocr, lambda raw, n=name: process(raw, n), classify)
         rows.append(row)
         if row["error"]:
             print(f"[{i}/{len(jobs)}] {path.parent.name}/{path.name}  ERROR  {row['error']}", flush=True)

@@ -45,7 +45,7 @@ def make_services(statuses, calls=None, ocr_text="thai text", ocr_exc=None, clas
         if ocr_exc: raise ocr_exc
         return ocr_text
 
-    def process_text(raw):
+    def process_text(raw, product_name=""):
         calls.log.append("process_text")
         return "english", [f"ing{i}" for i in range(len(statuses))]
 

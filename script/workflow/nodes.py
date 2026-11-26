@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class Services:
     ocr: Callable[[str], str]                                   # image_path -> raw text
-    process_text: Callable[[str], Tuple[str, List[str]]]        # raw -> (english text, ingredient list)
+    process_text: Callable[..., Tuple[str, List[str]]]          # (raw, product_name) -> (english, ingredients)
     classify: Callable[[List[str]], List[Dict[str, Any]]]       # ingredients -> per-ingredient results
     categorize: Callable[[str, str], str]                       # (product_name, ingredients_text) -> category
     analyze_market: Callable[[str, str], Dict[str, Any]]        # (ingredients_text, category) -> metrics
@@ -59,7 +59,8 @@ def build_nodes(svc: Services, repo, recommender) -> Dict[str, Callable]:
         return {"raw_ocr_text": raw}
 
     def process_text(state):
-        translated, ingredients = svc.process_text(state["raw_ocr_text"])
+        # the product name goes along so haram words in it ("Pork Burger") are caught even if OCR fails
+        translated, ingredients = svc.process_text(state["raw_ocr_text"], state.get("product_name", ""))
         if not ingredients:
             raise ValueError("No ingredients could be extracted from the label text")
         return {"translated_text": translated, "ingredients": ingredients}
