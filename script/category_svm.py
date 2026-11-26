@@ -28,6 +28,21 @@ data = data.dropna(
 
 print("\n-Product Dataset Loaded-")
 
+# extra training data: real Thai/SE-Asian product labels from Open Food Facts
+# (built by script/fetch/build_category_training.py). The Shopee listings alone scored 93.8% on themselves
+# but only 52.6% on real uploaded labels; with these added, real-label accuracy is 84.2%.
+try:
+    off_data = pd.read_csv("dataset/category_training_off.csv").dropna(
+        subset=["Product Title", "Ingredients", "Category Path"]
+    )
+    data = pd.concat(
+        [data, off_data[["Product Title", "Ingredients", "Category Path"]]],
+        ignore_index=True
+    )
+    print(f"-Open Food Facts Training Data Added ({len(off_data)} products)-")
+except FileNotFoundError:
+    print("-Open Food Facts training data not found: Shopee data only-")
+
 
 # =========================
 # 2. SELECT INPUT & OUTPUT

@@ -1,0 +1,60 @@
+﻿file,name,english_name,svm,svm_score,lr,lr_conf,off_categories
+8850123110115.jpg,Sliced Bread,True,Bread,0.02,Bread,33,"cereals-and-their-products, breads, white-breads"
+8850329102112.jpg,Pasteurized Milk,True,Drinks,0.01,Drinks,25,"milks-liquid-and-powder, milks, whole-milks"
+8850329145027.jpg,HIGH PROTEIN NO SUGAR ADDED,True,Drinks,-0.38,Bread,19,"dietary-supplements, bodybuilding-supplements, th:Drinkable whey protein"
+8850329145546.jpg,High Protein Chocolate Flavour,True,Bread,-0.23,Bread,27,"dietary-supplements, bodybuilding-supplements, protein-shakes"
+8850329145751.jpg,HIGH PROTEIN,True,Bread,-0.29,Bread,24,"dietary-supplements, bodybuilding-supplements, protein-shakes"
+8850329331116.jpg,Bulgaria: Original Yogurt,True,Drinks,0.02,Drinks,24,"dairy-desserts, fermented-dairy-desserts, yogurts"
+8850329331338.jpg,โยเกิร์ตชนิดก้อน รสกลมกล่อม ตราเมจิบัล,False,Drinks,0.08,Drinks,25,"dairy-desserts, fermented-dairy-desserts, yogurts"
+8850388546612.jpg,Mixed green juice - Unif - Unif - Unif,True,Drinks,-0.25,Drinks,25,"fruit-and-vegetable-juices, fruit-juices, vegetable-juices"
+8850393800440.jpg,นมเปรี้ยว บีทาเก้น,True,Drinks,-0.22,Drinks,21,"yogurts, yogurt-drinks, th:drinkable yogert"
+8850393801898.jpg,ชาหมัก คอมบูชะ รสออริจินัล,True,Drinks,-0.22,Drinks,21,"beverages-and-beverages-preparations, beverages"
+8850545311114.jpg,น้ำปลาแท้,False,Frozen Food,-0.64,Frozen Food,14,"sauces, nuoc-mam-sauce, groceries"
+8850653799682.jpg,Tender Chicken Breast,True,Canned Food,-0.51,Canned Food,17,Poultry products
+8850718822423.jpg,,False,Candy,-0.37,Bread,21,"crisps, salty-snacks-made-from-potato, potato-crisps"
+8850987101489.jpg,,False,Bread,-0.44,Bread,20,"dried-products-to-be-rehydrated, noodles, instant-noodles"
+8851351381797.jpg,RICEBERRY MIXED JASMINE RICE,True,Snack,-0.18,Snack,20,"cereals-and-their-products, cereal-grains, rices"
+8851351383616.jpg,Caesar Salad with Grilled Chicken Brea,True,Canned Food,-0.31,Canned Food,21,"meals, prepared-salads, Salads"
+8851717020117.jpg,Strawberry Yogurt,True,Drinks,-0.25,Drinks,21,"fermented-dairy-desserts-with-fruits, fruit-yogurts, strawberry-yogurts"
+8851717021008.jpg,FAT FREE YOGURT (DUTCHIE BRAND),True,Drinks,-0.35,Drinks,20,"dairy-desserts, fermented-dairy-desserts, yogurts"
+8851717905070.jpg,Yoghurt with Very Berry (Dutchie Greek,True,Drinks,-0.11,Drinks,24,"fermented-dairy-desserts-with-fruits, fruit-yogurts, greek-style-yogurts"
+8851717907081.jpg,Dutchie Greek Style Yoghurt Brownie,True,Drinks,-0.25,Drinks,20,"dairy-desserts, fermented-dairy-desserts, yogurts"
+8852044110281.jpg,Fish Snack Spicy Flavored,True,Canned Food,-0.48,Canned Food,17,"fishes-and-their-products, fish-preparations, surimi"
+8857122646225.jpg,ปาร์ตี้สลัด,False,Snack,-0.34,Snack,17,salads
+8857122646645.jpg,,False,Bread,-0.38,Bread,21,"meals, prepared-salads, vegetable-salads"
+8859473101064.jpg,High Protein Complete Plant Protein,True,Bread,-0.37,Bread,20,"legume-based-drinks, bodybuilding-supplements, soy-based-drinks"
+8859488111126.jpg,,False,Instant Food,-0.52,Drinks,16,
+sample3.jpg,,False,Bread,-0.25,Bread,26,
+8850329120116.jpg,นมรสจืด,False,Drinks,-0.04,Drinks,23,"milks-liquid-and-powder, milks, whole-milks"
+8850358371343.jpg,Mcgarrett Fine Grain Instant Oats,False,Raw Meat,-0.42,Raw Meat,18,"cereals-and-potatoes, vegetables-based-foods, cereals-and-their-products"
+8851262054018.jpg,Yoghurt Natural Flavour Low Fat Set Yo,True,Drinks,-0.26,Drinks,19,th:Milk-product-ผลิตภัณฑ์จากนม-โยเกิร์ต-yogurt
+8851959132074.jpg,Coca Cola Zero,True,Bread,-0.43,Bread,19,"diet-sodas, diet-cola-soft-drink, sweetened-beverages"
+8858820100347.jpg,Tofusan Soymilk 2% Sugar,True,Drinks,-0.22,Drinks,22,"plant-based-milk-alternatives, legume-based-drinks, soy-based-drinks"
+8850096848510.jpg,Almond Milk,True,Drinks,-0.34,Drinks,19,"plant-based-milk-alternatives, nut-based-drinks, almond-based-drinks"
+8850123110436.jpg,ขนมปังโฮลวีต,False,Bread,0.2,Bread,41,"breads, white-breads, wheat-breads"
+8850127003499.jpg,oat meal drink,True,Bread,-0.44,Bread,21,"vegetables-based-foods, cereals-and-their-products, plant-based-beverages"
+8850157110211.jpg,,False,Candy,-0.37,Bread,22,"sweet-spreads, fruit-and-vegetable-preserves, fruit-jellies"
+8850250008125.jpg,ยำยำช้างน้อยรบข้าวโพด,True,Bread,-0.38,Bread,23,
+8850718822447.jpg,Lay's Rock Potato Chips Larb Tod Flavo,True,Bread,-0.53,Bread,19,"crisps, salty-snacks-made-from-potato, potato-crisps"
+8851351385870.jpg,Wide Rice Noodles with Tender Pork in ,True,Canned Food,-0.31,Canned Food,21,"pastas, noodles, th:Ready to eat"
+8851351911505.jpg,WHOLE WHEAT BREAD,True,Bread,-0.17,Bread,28,"cereals-and-their-products, breads, Whole-wheat bread"
+8851717200670.jpg,ดีน่าสูตรงาดำสองเท่า,False,Bread,-0.36,Bread,26,"plant-based-milk-alternatives, legume-based-drinks, soy-based-drinks"
+8851717906305.jpg,Chocolate Whey Protein Shake,True,Bread,-0.37,Bread,24,"dietary-supplements, bodybuilding-supplements, protein-shakes"
+8859488111195.jpg,Protein Shake,True,Candy,-0.41,Bread,18,"dietary-supplements, bodybuilding-supplements"
+8859488111225.jpg,Protein shake Lactose Free Honey,True,Drinks,-0.5,Drinks,17,"dietary-supplements, bodybuilding-supplements, protein-shakes"
+sample4.jpg,,False,Drinks,-0.41,Bread,17,
+sample5.jpg,,False,Candy,0.08,Bread,26,
+sample6.jpg,,False,Bread,-0.23,Bread,27,
+8801073211506.jpg,Carbonara Buldak Spicy Ramen Artificia,True,Instant Food,-0.16,Instant Food,26,"pasta-dishes, soups, ramen-soup"
+8850051020944.jpg,,False,Canned Food,-0.36,Canned Food,20,meals
+8850144207894.jpg,คนอร์ คัพโจ๊ก รสหมู,False,Bread,-0.56,Bread,18,"rices, porridge, vegetables-from-spain"
+8850999113005.jpg,"Singha, lager beer, 5%",True,Snack,-0.38,Snack,18,"beers, lagers, th:เบียร์"
+8850999141008.jpg,leo beer,True,Canned Food,-0.59,Snack,15,"beverages, alcoholic-beverages, beers"
+8851351014091.jpg,Pork Shumai With Salted Egg (Pork Mixe,True,Canned Food,-0.48,Canned Food,17,Pork Shumai with Salted Egg
+8851351132009.jpg,เบอร์เกอร์ข้าวเหนียวหมูปิ้ง,False,Candy,-0.46,Bread,18,meals
+8851351133426.jpg,,False,Candy,-0.4,Bread,21,Pork burger
+8851351385863.jpg,บะหมี่เกี๊ยวหมูแดง,False,Canned Food,-0.47,Canned Food,17,meals
+8851351387751.jpg,,False,Canned Food,-0.54,Canned Food,16,th:ready to eat meal
+8851351801288.jpg,Doubble sandwich,True,Candy,-0.33,Bread,22,sandwiches
+8858684519026.jpg,หมูย่างจิ้มแจ่ว,False,Canned Food,-0.39,Bread,19,Grilled Pork Snack
+8858867801146.jpg,,False,Canned Food,-0.35,Bread,22,sandwiches
