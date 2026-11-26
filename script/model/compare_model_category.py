@@ -21,6 +21,7 @@ from sklearn.metrics import confusion_matrix
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--folds", type=int, default=5)
+ap.add_argument("--shopee-only", action="store_true", help="old behaviour: train on dataset/product.csv only")
 ap.add_argument("--all-matrices", action="store_true",
                 help="show the report and confusion matrix for every model, not only the best one")
 args = ap.parse_args()
@@ -44,6 +45,17 @@ data = data.dropna(
 )
 
 print("\n-Product Dataset Loaded-")
+
+# same training data as the system's category model (script/category_svm.py): Shopee + Open Food Facts
+if not args.shopee_only:
+    try:
+        off_data = pd.read_csv("dataset/category_training_off.csv").dropna(
+            subset=["Product Title", "Ingredients", "Category Path"]
+        )
+        data = pd.concat([data, off_data[["Product Title", "Ingredients", "Category Path"]]], ignore_index=True)
+        print(f"-Open Food Facts Training Data Added ({len(off_data)} products)-")
+    except FileNotFoundError:
+        print("-Open Food Facts training data not found: Shopee data only-")
 
 data["combined_text"] = (
     data["Product Title"].astype(str)
