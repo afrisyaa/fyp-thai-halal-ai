@@ -18,7 +18,7 @@ from workflow.evaluation import evaluate_image, expected_from_folder, summarize
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 COLUMNS = ["file", "old_label", "new_prediction", "agrees", "n_ingredients", "doubtful", "non_halal", "detail", "error",
-           "raw_ocr", "translated"]
+           "raw_ocr", "translated", "llm_notes"]
 RENAME = {"expected": "old_label", "predicted": "new_prediction", "match": "agrees"}
 
 
@@ -28,6 +28,8 @@ def main():
     ap.add_argument("--per-folder", type=int, default=5)
     ap.add_argument("--delay", type=float, default=3.5, help="seconds between images (Typhoon OCR limit)")
     ap.add_argument("--out", default="evaluation_results.csv")
+    ap.add_argument("--reasoning", action="store_true",
+                    help="also run the LLM ingredient review (one Typhoon call per label)")
     args = ap.parse_args()
 
     root = Path(args.root)
@@ -50,6 +52,11 @@ def main():
     ocr = adapters.make_ocr(settings)
     process = adapters.make_text_processor(settings)
     classify = adapters.make_classifier(settings)
+    if args.reasoning:
+        from workflow.reasoning import build_reasoner
+        review = build_reasoner(settings)
+        rule_classify = classify
+        classify = lambda ingredients: review("", rule_classify(ingredients))   # noqa: E731
 
     rows = []
     for i, (path, expected) in enumerate(jobs, 1):

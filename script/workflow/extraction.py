@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 # marks safety-net items so the classifier caps them at Doubtful (context unknown: "may contain", "no pork"...)
 OUTSIDE_TAG = "(outside ingredient list)"
+# added when no ingredient heading is found, so the product can't be Halal without a visible ingredient list
+NO_INGREDIENT_LIST = "(ingredient list not found on label)"
 
 _START_RE = re.compile(
     r"ส่วนประกอบ(?:ที่)?(?:สำคัญ)?(?:โดยประมาณ)?"

@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from .cache import JsonCache, file_sha256
-from .extraction import OUTSIDE_TAG, extract_ingredient_section, safety_scan
+from .extraction import NO_INGREDIENT_LIST, OUTSIDE_TAG, extract_ingredient_section, safety_scan
 from .reference import load_known_halal, load_rules, match_known_halal, match_reference
+from .risk import hard_risk
 from .status import DOUBTFUL, HALAL, NON_HALAL, normalize_status
 from .translation import build_translator
 
@@ -68,6 +69,10 @@ def make_text_processor(settings):
         ingredients = [i.strip() for i in joined.split(",") if i.strip()]
         if section.found:
             ingredients += safety_scan(raw_text, section.text, rules)
+        else:
+            # no ingredient heading: the photo may show only the nutrition table or the front of the pack.
+            # Whatever is found is still checked, but the product can never be Halal without a visible list.
+            ingredients.append(NO_INGREDIENT_LIST)
         return translated, ingredients
     return process
 
@@ -93,7 +98,8 @@ def _reference_candidates(ingredient: str) -> List[str]:
 
 def make_classifier(settings):
     """Order of evidence: E-code table -> unknown E/INS code (Doubtful) -> haram/doubtful keywords
-    (reference/ingredient_reference.csv) -> known-halal list (reference/known_halal.csv) -> SVM.
+    (reference/ingredient_reference.csv) -> known-halal list (reference/known_halal.csv)
+    -> meat / animal-origin words (Doubtful) -> SVM.
     The SVM can never reject on its own: an SVM 'haram' becomes Doubtful (staff review).
     Reuses halal_svm.model and halal_svm.ecode_dict but fixes three weaknesses of check_halal():
        1. unseen words give an all-zero TF-IDF vector -> the SVM would answer from its intercept alone;
@@ -112,6 +118,8 @@ def make_classifier(settings):
     known_halal = load_known_halal(settings.known_halal_path)
 
     def classify_one(ingredient: str) -> Dict[str, Any]:
+        if ingredient == NO_INGREDIENT_LIST:
+            return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 0.0, "source": "no_ingredient_list"}
         if ingredient.endswith(OUTSIDE_TAG):
             # found outside the ingredient list ("may contain", "no pork"...): context unknown, so staff decide
             base = classify_one(ingredient[: -len(OUTSIDE_TAG)].strip())
@@ -133,6 +141,11 @@ def make_classifier(settings):
         if known:
             return {"ingredient": ingredient, "status": HALAL, "confidence": 100.0,
                     "source": f"known_halal:{known.term}"}
+        animal = hard_risk(ingredient)
+        if animal:
+            # animal-origin guard: halal slaughter can't be proven from a label, so the SVM may not say Halal
+            return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 100.0,
+                    "source": f"risk_term:{animal}"}
         if not any(tok in vocab for tok in analyzer(ingredient)):
             return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 0.0, "source": "no_known_terms"}
         scores = model.decision_function([ingredient])[0]

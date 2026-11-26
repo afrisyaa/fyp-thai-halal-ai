@@ -4,13 +4,13 @@ Kinds of node here (and why they are NOT all "agents"):
   deterministic : validate/OCR-call/text processing/save_*/reject_*/fail  -> plain functions
   ML inference  : assess_halal (SVM + E-code reference), categorize (SVM)   -> plain functions
   data analysis : market                                                   -> plain function
-  LLM           : recommend (the only LLM call)                            -> LangChain chain
+  LLM           : reason_ingredients, recommend                            -> LangChain chains
   human         : await_staff (LangGraph interrupt)
 Dependencies (OCR, SVMs, DB, LLM) are injected, so tests can replace them with fakes.
 """
 import logging
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .routing import is_eligible_for_analysis
 from .status import DOUBTFUL, aggregate_status, normalize_status
@@ -25,6 +25,8 @@ class Services:
     classify: Callable[[List[str]], List[Dict[str, Any]]]       # ingredients -> per-ingredient results
     categorize: Callable[[str, str], str]                       # (product_name, ingredients_text) -> category
     analyze_market: Callable[[str, str], Dict[str, Any]]        # (ingredients_text, category) -> metrics
+    # (product_name, ingredient results) -> reviewed results; None = rules only (no LLM review)
+    reason: Optional[Callable[[str, List[Dict[str, Any]]], List[Dict[str, Any]]]] = None
 
 
 class NotEligibleError(RuntimeError):
@@ -64,6 +66,20 @@ def build_nodes(svc: Services, repo, recommender) -> Dict[str, Callable]:
 
     def assess_halal(state):
         results = svc.classify(state["ingredients"])
+        for r in results:
+            r["status"] = normalize_status(r.get("status"))
+        return {"ingredient_results": results, "assessed_status": aggregate_status(results)}
+
+    def reason_ingredients(state):
+        # LLM review of the ingredients the rules could not settle. The reasoner itself enforces what the LLM
+        # may change and returns the input unchanged if the LLM fails, so a review can never break a product.
+        if svc.reason is None:
+            return {}
+        try:
+            results = svc.reason(state.get("product_name", ""), state["ingredient_results"])
+        except Exception:
+            logger.exception("Ingredient review unavailable; keeping rule-based results")
+            return {}
         for r in results:
             r["status"] = normalize_status(r.get("status"))
         return {"ingredient_results": results, "assessed_status": aggregate_status(results)}
@@ -132,7 +148,7 @@ def build_nodes(svc: Services, repo, recommender) -> Dict[str, Callable]:
         return {"outcome": f"Processing failed at stage '{stage}'. It can be retried."}
 
     fns = {"ocr": ocr, "process_text": process_text, "assess_halal": assess_halal,
-           "save_assessment": save_assessment, "reject_non_halal": reject_non_halal,
+           "reason_ingredients": reason_ingredients, "save_assessment": save_assessment, "reject_non_halal": reject_non_halal,
            "open_verification": open_verification, "await_staff": await_staff,
            "record_decision": record_decision, "reject_after_review": reject_after_review,
            "categorize": categorize, "market": market, "recommend": recommend, "save_results": save_results}

@@ -83,6 +83,19 @@ class ClassifierTests(unittest.TestCase):
             r = self.one(ing)
             self.assertEqual((r["status"], r["source"]), ("Halal", f"known_halal:{term}"), ing)
 
+    def test_animal_origin_guard(self):
+        # the fake SVM learned nothing about chicken, but even an SVM "Halal" must not pass meat
+        for ing, word in (("chicken meat", "meat"), ("beef extract", "beef"), ("pork sausage", "sausage")):
+            r = self.one(ing)
+            self.assertEqual((r["status"], r["source"]), ("Doubtful", f"risk_term:{word}"), ing)
+        self.assertEqual(self.one("lard sausage")["status"], "Non-Halal")       # a haram keyword still comes first
+        self.assertNotEqual(self.one("rice flour 451")["source"].split(":")[0], "risk_term")
+
+    def test_missing_ingredient_list_blocks_halal(self):
+        from workflow.extraction import NO_INGREDIENT_LIST
+        r = self.one(NO_INGREDIENT_LIST)
+        self.assertEqual((r["status"], r["source"]), ("Doubtful", "no_ingredient_list"))
+
     def test_known_halal_does_not_override_keywords_or_glued_lists(self):
         self.assertEqual(self.one("lard salt")["status"], "Non-Halal")           # haram keyword wins
         self.assertEqual(self.one("milk emulsifier")["source"], "keyword:emulsifier")

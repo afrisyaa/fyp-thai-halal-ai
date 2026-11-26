@@ -2,6 +2,7 @@ langgraph
 langgraph-checkpoint-sqlite
 langchain-core
 langchain-ollama
+langchain-openai
 pydantic>=2
 mysql-connector-python
 python-dotenv

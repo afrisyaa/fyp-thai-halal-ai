@@ -25,6 +25,8 @@ class Settings:
     known_halal_path: str
     typhoon_base_url: str
     typhoon_text_model: str
+    reasoning_enabled: bool
+    reasoning_model: str
     translation_cache_path: str
     ocr_cache_path: str
     translation_timeout: float
@@ -45,6 +47,9 @@ def get_settings() -> Settings:
         halal_confidence_threshold=float(os.getenv("HALAL_CONFIDENCE_THRESHOLD", "0.60")),
         typhoon_base_url=os.getenv("TYPHOON_BASE_URL", "https://api.opentyphoon.ai/v1"),
         typhoon_text_model=os.getenv("TYPHOON_TEXT_MODEL", "typhoon-v2.5-30b-a3b-instruct"),
+        # LLM ingredient reasoning (workflow/reasoning.py); set REASONING_ENABLED=0 to use the rules only
+        reasoning_enabled=os.getenv("REASONING_ENABLED", "1").strip().lower() not in ("0", "false", "no"),
+        reasoning_model=os.getenv("REASONING_MODEL", os.getenv("TYPHOON_TEXT_MODEL", "typhoon-v2.5-30b-a3b-instruct")),
         translation_cache_path=os.getenv(
             "TRANSLATION_CACHE_PATH", str(Path(__file__).parent / ".cache" / "translations.json")),
         ocr_cache_path=os.getenv("OCR_CACHE_PATH", str(Path(__file__).parent / ".cache" / "ocr.json")),

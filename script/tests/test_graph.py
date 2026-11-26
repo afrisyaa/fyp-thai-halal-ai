@@ -51,6 +51,23 @@ class GraphTests(unittest.TestCase):
         self.assertNotIn("market", calls.log)
         self.assertNotIn("save_analysis", repo.names())
 
+    def test_reasoner_can_settle_doubtful_before_routing(self):
+        svc, calls = make_services(["doubtful"])
+        svc.reason = lambda name, res: [{**r, "status": "Halal", "source": "llm_cleared"} for r in res]
+        repo = FakeRepo()
+        g = build_graph(svc, repo, fake_recommender, MemorySaver())
+        g.invoke(dict(BASE_STATE), self.cfg())
+        self.assertIn("save_analysis", repo.names())                    # went the Halal way, no pause
+        self.assertNotIn("open_verification", repo.names())
+
+    def test_broken_reasoner_keeps_rule_result(self):
+        svc, calls = make_services(["doubtful"])
+        def boom(name, res): raise RuntimeError("llm down")
+        svc.reason = boom
+        g, repo = build_graph(svc, FakeRepo(), fake_recommender, MemorySaver()), None
+        g.invoke(dict(BASE_STATE), self.cfg())
+        self.assertTrue(g.get_state(self.cfg()).next)                   # still paused for staff, not failed
+
     def test_ocr_failure_routes_to_fail(self):
         g, repo, calls = self.graph(["halal"], ocr_exc=RuntimeError("bad"))
         g.invoke(dict(BASE_STATE), self.cfg())

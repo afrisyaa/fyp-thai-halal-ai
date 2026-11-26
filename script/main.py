@@ -18,6 +18,7 @@ def build_service():
     from workflow.api import HalalInsightService
     from workflow.graph import build_graph
     from workflow.nodes import Services
+    from workflow.reasoning import build_reasoner
     from workflow.recommendation import build_recommender
 
     settings = get_settings()
@@ -29,6 +30,7 @@ def build_service():
         classify=adapters.lazy(lambda: adapters.make_classifier(settings)),
         categorize=adapters.lazy(adapters.make_categorizer),
         analyze_market=adapters.lazy(adapters.make_market_analyzer),
+        reason=(adapters.lazy(lambda: build_reasoner(settings)) if settings.reasoning_enabled else None),
     )
     # SQLite file persists paused workflows across restarts (thread_id = products.thread_id)
     saver = SqliteSaver(sqlite3.connect(settings.checkpoint_db_path, check_same_thread=False))

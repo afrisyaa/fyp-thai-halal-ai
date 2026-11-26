@@ -10,6 +10,9 @@ _REASONS = {
     "no_known_terms": "The ingredient name is not recognised (may be OCR/translation noise).",
     "ecode_not_in_reference": "This E/INS code is not in the E-code reference table.",
     "reference": "The E-code reference table lists this code as doubtful.",
+    "llm_cleared": "The AI reviewer found no haram source; see its explanation.",
+    "no_ingredient_list": ("No ingredient list was found on the photo (it may show only the nutrition table "
+                           "or the front of the pack). Ask the distributor for a clear photo of the ingredients."),
 }
 
 
@@ -20,6 +23,12 @@ def explain_source(source: Optional[str]) -> str:
     if source.startswith("outside_list:"):
         return ("Found outside the ingredient list (e.g. allergen or marketing text); check the label context. "
                 + explain_source(source.split(":", 1)[1]))
+    if source.startswith("llm_raised:"):
+        return (f"The AI reviewer found a possible {source.split(':', 1)[1].replace('_', ' ')} source; "
+                "see its explanation.")
+    if source.startswith("risk_term:"):
+        return (f"Contains '{source.split(':', 1)[1]}' (animal origin); halal slaughter cannot be confirmed "
+                "from the label.")
     if source.startswith("keyword:"):
         return f"Matches '{source.split(':', 1)[1]}' in the reference list; its origin must be verified."
     return _REASONS.get(source, source)

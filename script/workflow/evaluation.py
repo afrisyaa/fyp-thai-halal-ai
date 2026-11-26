@@ -21,7 +21,8 @@ def _describe(r: Dict) -> str:
 
 def evaluate_image(path, expected: str, ocr: Callable, process: Callable, classify: Callable) -> Dict:
     row = {"file": str(path), "expected": expected, "predicted": "", "match": "", "n_ingredients": 0,
-           "doubtful": "", "non_halal": "", "detail": "", "error": "", "raw_ocr": "", "translated": ""}
+           "doubtful": "", "non_halal": "", "detail": "", "error": "", "raw_ocr": "", "translated": "",
+           "llm_notes": ""}
     try:
         raw = ocr(str(path))
         if not raw or not raw.strip():
@@ -37,7 +38,10 @@ def evaluate_image(path, expected: str, ocr: Callable, process: Callable, classi
             predicted=predicted, match=str(predicted == expected), n_ingredients=len(results),
             doubtful="; ".join(r["ingredient"] for r in results if r["status"] == DOUBTFUL),
             non_halal="; ".join(r["ingredient"] for r in results if r["status"] == NON_HALAL),
-            detail="; ".join(_describe(r) for r in results))
+            detail="; ".join(_describe(r) for r in results),
+            # the LLM reviewer's explanation per ingredient (only when --reasoning is on)
+            llm_notes=" | ".join(f"{r['ingredient']} [{r['status']}]: {r['llm_reason']}"
+                                 for r in results if r.get("llm_reason")))
     except Exception as exc:  # one bad image must not stop the batch
         row["error"] = f"{type(exc).__name__}: {exc}"
     return row

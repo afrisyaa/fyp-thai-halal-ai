@@ -1,6 +1,7 @@
 """The LangGraph state graph. Reading this file shows the whole business workflow.
 
-    START -> ocr -> process_text -> assess_halal -> save_assessment -+-> categorize (Halal)
+    START -> ocr -> process_text -> assess_halal -> reason_ingredients (LLM review)
+          -> save_assessment -+-> categorize (Halal)
                                                                      +-> reject_non_halal -> END
                                                                      +-> open_verification -> await_staff (PAUSE)
                                                                            -> record_decision -+-> categorize (Approved)
@@ -24,7 +25,8 @@ def build_graph(services: Services, repo, recommender, checkpointer):
     g.add_edge(START, "ocr")
     g.add_conditional_edges("ocr", ok_or_fail("process_text"), ["process_text", "fail"])
     g.add_conditional_edges("process_text", ok_or_fail("assess_halal"), ["assess_halal", "fail"])
-    g.add_conditional_edges("assess_halal", ok_or_fail("save_assessment"), ["save_assessment", "fail"])
+    g.add_conditional_edges("assess_halal", ok_or_fail("reason_ingredients"), ["reason_ingredients", "fail"])
+    g.add_conditional_edges("reason_ingredients", ok_or_fail("save_assessment"), ["save_assessment", "fail"])
     g.add_conditional_edges("save_assessment", route_after_assessment,
                             ["categorize", "reject_non_halal", "open_verification", "fail"])
 
