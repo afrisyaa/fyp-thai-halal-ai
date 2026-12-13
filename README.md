@@ -15,8 +15,12 @@ Follow these steps to run HalalInsight
    - These two files must be in this directory:
       - C:\xampp\htdocs\fyp-thai-halal-ai
       - C:\xampp\htdocs\halalinsight
+<br>
 
-3. Run the system
+3. MySQL database setup
+   - 
+
+5. Run the system
    - Open XAMPP Control Panel and click Start on Apache and MySQL
    - Open halalinsight folder in VS Code: C:\xampp\htdocs\halalinsight
    - Open 3 terminals
