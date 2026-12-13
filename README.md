@@ -12,6 +12,9 @@ Follow these steps to run HalalInsight
    - Open folder in VS Code
    - Select this directory: C:\xampp\htdocs
    - Clone this Github in the selected directory
+   - These two files must be in this directory:
+      - C:\xampp\htdocs\fyp-thai-halal-ai
+      - C:\xampp\htdocs\halalinsight
 
 3. Run the system
    - Open XAMPP Control Panel and click Start on Apache and MySQL
