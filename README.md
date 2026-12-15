@@ -12,9 +12,7 @@ Follow these steps to run HalalInsight
    - Open folder in VS Code
    - Select this directory: C:\xampp\htdocs
    - Clone this Github in the selected directory
-   - These two files must be in this directory:
-      - C:\xampp\htdocs\fyp-thai-halal-ai
-      - C:\xampp\htdocs\halalinsight
+   - The file must be in this directory: C:\xampp\htdocs\fyp-thai-halal-ai
 <br>
 
 3. MySQL database setup
@@ -25,13 +23,13 @@ Follow these steps to run HalalInsight
 
 4. Run the system
    - Open XAMPP Control Panel and click Start on Apache and MySQL
-   - Open halalinsight folder in VS Code: C:\xampp\htdocs\halalinsight
+   - Open halalinsight folder in VS Code: C:\xampp\htdocs\fyp-thai-halal-ai\halalinsight
    - Open 3 terminals
      - 1st Terminal:
        - php artisan serve
      - 2nd Terminal:
        - php artisan queue:work
      - 3rd Terminal:
-       - cd C:\xampp\htdocs\halalinsight\ai-service
+       - cd C:\xampp\htdocs\fyp-thai-halal-ai\halalinsight\ai-service
        - py -m uvicorn app:app --host 127.0.0.1 --port 8001
    - Open http://127.0.0.1:8000/login in browser
