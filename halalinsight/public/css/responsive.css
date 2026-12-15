@@ -1,0 +1,190 @@
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.container,
+.main-content,
+#sidebar,
+.card-container,
+.card,
+.card2,
+.card-content,
+form {
+    min-width: 0;
+}
+
+.card-container {
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.card-container2 {
+    max-width: 100%;
+}
+
+img,
+video,
+iframe {
+    max-width: 100%;
+}
+
+.profile-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.profile-edit {
+    flex: 0 0 auto;
+}
+
+.profile-edit-button {
+    color: #16994a;
+    cursor: pointer;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.profile-edit-fields {
+    display: grid;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.profile-edit-fields label {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.profile-edit-fields input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.7rem;
+    border: 1px solid #ccc;
+    border-radius: 0.4rem;
+    font: inherit;
+}
+
+.profile-save-button {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-radius: 15px;
+    background: #16994a;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+}
+
+.profile-save-button:hover {
+    background: #16a34a;
+}
+
+@media (max-width: 800px) {
+    .container {
+        flex-direction: column;
+    }
+
+    #sidebar {
+        width: 100% !important;
+        padding: 1rem;
+        border-right: 0;
+        border-bottom: 1px solid #ccc;
+    }
+
+    #sidebar .nav,
+    #sidebar .logout {
+        display: block;
+        width: 100%;
+        height: auto;
+        min-height: 48px;
+        margin: 0.4rem 0;
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+    }
+
+    .main-content {
+        width: 100%;
+        padding: 1.25rem;
+    }
+
+    .card-container2 {
+        width: 100% !important;
+    }
+
+    .card-container > .card2 {
+        flex-basis: 100%;   
+    }
+
+    .card-container > .card {
+        flex: 1 1 calc(50% - 1rem);
+    }
+
+    .card-content {
+        margin: 1.5rem 0;
+        padding: 1rem;
+    }
+
+    .card-content form {
+        padding: 1rem;
+    }
+
+    footer {
+        padding: 0.75rem 1rem;
+    }
+
+    .card-container3 {
+        grid-template-columns: 1fr;
+        margin-bottom: 3rem;
+    }
+
+    .card-container4 {
+        margin-bottom: -3rem;
+    }
+
+    .product-details2 {
+        display: grid;
+        grid-template-columns: max-content max-content;
+        align-items: center;
+        gap: 5rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .main-content {
+        padding: 1rem;
+    }
+
+    .card-container > .card {
+        flex-basis: 100%;
+    }
+
+    .card,
+    .card2 {
+        padding: 1rem;
+        border-radius: 1rem;
+    }
+
+    .card-content {
+        border-radius: 1rem;
+    }
+
+    input[type="submit"] {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    footer p {
+        margin: 0.25rem 0;
+        font-size: 0.875rem;
+    }
+}
