@@ -18,7 +18,9 @@ Follow these steps to run HalalInsight
 <br>
 
 3. MySQL database setup
-   - 
+   - Open XAMPP control panel, click Start on MySQL, click Admin
+   - Go to export at the top bar menu
+   - Export halalinsight.sql
 
 5. Run the system
    - Open XAMPP Control Panel and click Start on Apache and MySQL
