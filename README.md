@@ -21,8 +21,9 @@ Follow these steps to run HalalInsight
    - Open XAMPP control panel, click Start on MySQL, click Admin
    - Go to export at the top bar menu
    - Export halalinsight.sql
+<br>
 
-5. Run the system
+4. Run the system
    - Open XAMPP Control Panel and click Start on Apache and MySQL
    - Open halalinsight folder in VS Code: C:\xampp\htdocs\halalinsight
    - Open 3 terminals
