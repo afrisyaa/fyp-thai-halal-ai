@@ -33,3 +33,6 @@ Follow these steps to run HalalInsight
        - cd C:\xampp\htdocs\fyp-thai-halal-ai\halalinsight\ai-service
        - py -m uvicorn app:app --host 127.0.0.1 --port 8001
    - Open http://127.0.0.1:8000/login in browser
+   - To access administrator role:
+      - Email: admin@gmail.com
+      - Password: Admin123
