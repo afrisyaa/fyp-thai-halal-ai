@@ -262,6 +262,14 @@
                 background-color: #eeeeee;
             }
 
+            .ingredient-image {
+                display: block;
+                max-width: 100%;
+                max-height: 600px;
+                object-fit: contain;
+                margin: auto;
+            }
+
             .product-details {
                 display: grid;
                 grid-template-columns: max-content max-content;

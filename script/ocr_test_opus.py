@@ -163,7 +163,7 @@ def preprocess_ingredients(text):
 
 if __name__ == "__main__":
 
-    image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\thai_ingredient_dataset\8850987101489.jpg"
+    image_path = r"C:\xampp\htdocs\fyp-thai-halal-ai\dataset\thai_ingredient_dataset\8850987101489.jpg"
 
     # OCR
     raw_text = extract_text(image_path)

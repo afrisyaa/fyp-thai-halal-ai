@@ -309,7 +309,7 @@ print("-Upload Product-")
 
 distributor_id = input("Enter your Distributor ID: ").strip()   #type 1
 product_name = input("Enter Product Name: ").strip()
-image_path = input("Enter Image Path: ").strip().strip('"').strip("'")  # C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\dataset\thai_ingredient_dataset\DOUBTFUL\8850718822423.jpg
+image_path = input("Enter Image Path: ").strip().strip('"').strip("'")  # C:\xampp\htdocs\fyp-thai-halal-ai\dataset\thai_ingredient_dataset\DOUBTFUL\8850718822423.jpg
 
 coordinator_agent(image_path, distributor_id, product_name)
 view_product_dashboard()

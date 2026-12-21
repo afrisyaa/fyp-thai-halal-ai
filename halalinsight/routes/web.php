@@ -272,6 +272,16 @@ Route::prefix('distributor')->group(function () {
 
         return view($view, ['product' => $product]);
     })->middleware('auth')->name('distributor.analysis-history.review');
+
+    Route::get('analysis-history/{product}/review/ingredient-image', function (Request $request, Product $product) {
+        abort_unless($request->user()->status === 'distributor', 403);
+
+        $disk = Storage::disk('public');
+        abort_unless($disk->exists($product->ingredient_image), 404);
+
+        return response()->file($disk->path($product->ingredient_image));
+    })->middleware('auth')->name('distributor.analysis-history.review.image');
+
     Route::post('analysis-history/{product}/verify', [ProductController::class, 'requestVerification'])
         ->middleware('auth')
         ->name('distributor.analysis-history.verify');

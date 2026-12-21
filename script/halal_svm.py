@@ -20,7 +20,7 @@ from sklearn.metrics import accuracy_score
 # =========================
 
 data = pd.read_csv(
-    r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\dataset\halal_dataset.csv"
+    r"C:\xampp\htdocs\fyp-thai-halal-ai\dataset\halal_dataset.csv"
 )
 
 print("\n-Halal Dataset Loaded-")
@@ -92,7 +92,7 @@ print(
 # =========================
 
 ecodes = pd.read_csv(
-    r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\dataset\ecodes.csv"
+    r"C:\xampp\htdocs\fyp-thai-halal-ai\dataset\ecodes.csv"
 )
 
 ecode_dict = dict(
@@ -410,6 +410,6 @@ def full_pipeline(image_path):
 
 if __name__ == "__main__":
 
-    image_path = r"C:\Users\USER\OneDrive\Desktop\fyp thai halal ai\thai_ingredient_dataset\8850987101489.jpg"
+    image_path = r"C:\xampp\htdocs\fyp-thai-halal-ai\dataset\thai_ingredient_dataset\8850987101489.jpg"
 
     full_pipeline(image_path)

@@ -60,6 +60,13 @@
                 </div>
 
                 <div class="card2">
+                    <h2 style="font-size: 21px;">Ingredient Image</h2>
+                    <a href="{{ route('distributor.analysis-history.review.image', $product) }}" target="_blank" rel="noopener">
+                        <img class="ingredient-image" src="{{ route('distributor.analysis-history.review.image', $product) }}" alt="Ingredient image for {{ $product->product_name }}">
+                    </a>
+                </div>
+
+                <div class="card2">
                     <h2 style="font-size: 20px;">Ingredient Analysis</h2>
                     <hr>
 
