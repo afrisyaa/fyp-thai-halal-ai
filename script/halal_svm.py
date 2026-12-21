@@ -30,7 +30,7 @@ print("\n-Halal Dataset Loaded-")
 # 2. PREPARE TRAINING DATA
 # =========================
 
-X = data["text"]
+X = data["name"]
 y = data["label"]
 
 
