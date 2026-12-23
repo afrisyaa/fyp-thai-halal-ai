@@ -61,6 +61,28 @@ class RecommendationTests(unittest.TestCase):
         out, _ = self.run_rec({**GOOD, "halal_status": ""}, {**GOOD, "halal_status": ""})
         self.assertEqual(out["source"], "fallback")
 
+    def test_groq_first_then_ollama_backup_then_template(self):
+        # Groq answers -> Ollama is never called
+        groq, ollama = Chain(dict(GOOD)), Chain(dict(GOOD))
+        out = build_recommender(SETTINGS, chains=[("groq:gpt-oss", groq), ("phi3", ollama)])(STATE)
+        self.assertEqual((out["source"], out["model"], len(ollama.seen)), ("llm", "groq:gpt-oss", 0))
+
+        # Groq down -> no second try on Groq, straight to Ollama
+        groq, ollama = Chain(ConnectionError("no internet")), Chain(dict(GOOD))
+        out = build_recommender(SETTINGS, chains=[("groq:gpt-oss", groq), ("phi3", ollama)])(STATE)
+        self.assertEqual((out["model"], len(groq.seen)), ("phi3", 1))
+
+        # Groq invents numbers twice, Ollama is down -> template
+        bad = {**GOOD, "market_strategy": "Price at RM13."}
+        groq, ollama = Chain(bad, bad), Chain(ConnectionError("ollama down"))
+        out = build_recommender(SETTINGS, chains=[("groq:gpt-oss", groq), ("phi3", ollama)])(STATE)
+        self.assertEqual((out["source"], len(groq.seen)), ("fallback", 2))
+
+    def test_competition_meaning_is_spelled_out(self):
+        v = prompt_variables(STATE)
+        from workflow.recommendation import HUMAN_PROMPT
+        self.assertIn("crowded", HUMAN_PROMPT.format(**v).lower())
+
     def test_staff_approval_and_remarks_reach_the_prompt(self):
         state = {**STATE, "assessed_status": "Doubtful",
                  "verification": {"decision": "Approved", "remarks": "INS 471 is plant based"}}

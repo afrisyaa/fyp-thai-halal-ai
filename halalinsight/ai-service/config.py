@@ -20,6 +20,9 @@ class Settings:
     checkpoint_db_path: str
     ollama_model: str
     ollama_base_url: str
+    groq_model: str
+    groq_base_url: str
+    groq_timeout: float
     halal_confidence_threshold: float
     ingredient_reference_path: str
     known_halal_path: str
@@ -44,6 +47,10 @@ def get_settings() -> Settings:
         checkpoint_db_path=os.getenv("CHECKPOINT_DB_PATH", "checkpoints.sqlite"),
         ollama_model=os.getenv("OLLAMA_MODEL", "phi3"),
         ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+        # Recommendation LLM: Groq first (needs GROQ_API_KEY), Ollama is the offline backup
+        groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+        groq_base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+        groq_timeout=float(os.getenv("GROQ_TIMEOUT", "20")),
         halal_confidence_threshold=float(os.getenv("HALAL_CONFIDENCE_THRESHOLD", "0.60")),
         typhoon_base_url=os.getenv("TYPHOON_BASE_URL", "https://api.opentyphoon.ai/v1"),
         typhoon_text_model=os.getenv("TYPHOON_TEXT_MODEL", "typhoon-v2.5-30b-a3b-instruct"),
