@@ -298,3 +298,6 @@ Route::prefix('distributor')->group(function () {
         ->middleware('auth')
         ->name('distributor.profile.update');
 });
+
+// Bilingual (Thai / English) prototype, all pages under /bi
+require __DIR__.'/bilingual.php';

@@ -1,13 +1,15 @@
 import os
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from config import get_settings
 from workflow import adapters
+from workflow.product_th import english_name, translate_names, translate_product
 from workflow.recommendation import build_recommender
+from workflow.recommendation_th import translate_recommendation
 from workflow.status import aggregate_status
 
 
@@ -29,6 +31,19 @@ class MarketAnalysisRequest(BaseModel):
     remarks: str = ""
 
 
+class TranslateRecommendationRequest(BaseModel):
+    text: str
+
+
+class TranslateProductRequest(BaseModel):
+    ingredients: List[str] = []
+    note: str = ""
+
+
+class TranslateNamesRequest(BaseModel):
+    names: List[str]
+
+
 def run_market_analysis(
     product_name: str,
     ingredient_text: str,
@@ -36,6 +51,8 @@ def run_market_analysis(
     staff_approved: bool = False,
     remarks: str = "",
 ):
+    # the category SVM was trained on English, so a Thai name is translated first
+    product_name = english_name(product_name, get_settings())
     category = adapters.make_categorizer()(product_name, ingredient_text)
     market = adapters.make_market_analyzer()(ingredient_text, category)
     state = {
@@ -131,6 +148,29 @@ def market_analysis(request: MarketAnalysisRequest):
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
+
+
+@app.post("/translate-recommendation")
+def translate_recommendation_th(request: TranslateRecommendationRequest):
+    """Thai version of a finished recommendation, for the Thai distributor pages."""
+    try:
+        return {"text": translate_recommendation(request.text, get_settings())}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/translate-product")
+def translate_product_th(request: TranslateProductRequest):
+    """Thai names for the ingredients and the officer's note. Display only, the halal result is not touched."""
+    return translate_product(request.ingredients, request.note, get_settings())
+
+
+@app.post("/translate-names")
+def translate_product_names(request: TranslateNamesRequest):
+    """English product names for the halal officer, when the distributor typed the name in Thai."""
+    return {"names": translate_names(request.names, get_settings())}
 
 
 @app.get("/health")
