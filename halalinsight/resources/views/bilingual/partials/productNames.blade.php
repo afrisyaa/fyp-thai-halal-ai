@@ -1,29 +1,26 @@
-{{-- Halal officer pages: when the distributor typed the product name in Thai, show an English name above it.
-     The Thai name stays visible, because that is the name on the label. --}}
+{{-- Halal officer pages: ask for the English name of products typed in Thai, when it is not in the cache yet --}}
 <script>
     (async () => {
-        const cells = [...document.querySelectorAll('.product-name')].filter((cell) => /[\u0E00-\u0E7F]/.test(cell.textContent));
-        if (!cells.length) return;
+        const names = [...document.querySelectorAll('.product-name')];
+        if (!names.length) return;
 
         const query = new URLSearchParams();
-        new Set(cells.map((cell) => cell.dataset.product)).forEach((id) => query.append('products[]', id));
+        new Set(names.map((name) => name.dataset.product)).forEach((id) => query.append('products[]', id));
 
         try {
-            const response = await fetch(@json(route('bi.staff.product-names')) + '?' + query, { headers: { Accept: 'application/json' } });
-            if (!response.ok) return; // keep the Thai name
-            const names = (await response.json()).names || {};
+            const english = (await fetchTranslation(@json(route('bi.staff.product-names')) + '?' + query)).names || {};
 
-            cells.forEach((cell) => {
-                const english = names[cell.dataset.product];
-                if (!english) return;
-                const top = document.createElement('div');
-                top.lang = 'en';
-                top.textContent = english;
-                const original = document.createElement('div');
-                original.lang = 'th';
-                original.style.cssText = 'color: #757575; font-size: 13px;';
-                original.textContent = cell.textContent.trim();
-                cell.replaceChildren(top, original);
+            names.forEach((name) => {
+                if (!english[name.dataset.product]) return;
+                const thai = name.textContent.trim();
+                name.textContent = english[name.dataset.product];
+                name.title = thai;
+                if (name.dataset.both === '1') {
+                    const original = document.createElement('small');
+                    original.lang = 'th';
+                    original.textContent = thai;
+                    name.append(original);
+                }
             });
         } catch (error) {
             // keep the Thai name

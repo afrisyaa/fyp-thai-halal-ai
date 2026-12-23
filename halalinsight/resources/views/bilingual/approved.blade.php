@@ -1,130 +1,140 @@
-@extends('bilingual.layout.layoutDistributor')
+@extends('bilingual.layout.layoutResult')
 
-<title>{{ __('Analysis History') }}</title>
+@php
+    $market = $product->market_analysis ?? [];
+    $scores = [
+        ['demand_score', 'user', 'Demand'],
+        ['trend_score', 'trend', 'Trend'],
+        ['sentiment_score', 'spark', 'Sentiment'],
+        ['average_rating', 'star', 'Rating'],
+        ['competition_score', 'people', 'Competition'],
+    ];
 
-@section('style')
-    <style>
-        .nav.active {
-            background-color: rgb(22, 163, 74);
-            color: #fff;
-        }
-    </style>
-@endsection
+    // the saved recommendation is one text with 5 numbered parts, the page shows them separately
+    $headings = [['ok', 'Halal status'], ['trend', 'Market opportunity'], ['brief', 'Business recommendation'], ['target', 'Market strategy']];
+    $read = function (?string $text): array {
+        preg_match_all('/^(\d)\. [^:\n]+: (.+)$/mu', str_replace("\r", '', (string) $text), $found);
+
+        return array_combine($found[1], $found[2]);
+    };
+    $parts = $read($product->recommendation);
+    $split = count($parts) === 5;
+    $suitability = $split ? trim($parts[5]) : null;
+
+    // Thai page: use the Thai text when it is ready, otherwise the script below waits for it
+    $translate = app()->getLocale() === 'th' && filled($product->recommendation);
+    $thai = $translate ? app(\App\Services\ThaiTranslator::class)->cachedRecommendation($product) : null;
+    $thai = $thai && (! $split || count($read($thai)) === 5) ? $thai : null;
+    $shown = $thai && $split ? $read($thai) : $parts;
+@endphp
 
 @section('content')
-    <section>
-        <a href="{{ route('bi.distributor.analysis-history') }}" class="nav-back">🡰 {{ __('Back to Analysis History') }}</a><br>
-        <p style="margin-top: 2%; margin-bottom: 0; font-size: 30px; font-weight: bold;">{{ __('Verification Result') }}</p>
-        <p style="font-size: 17px; color: #666; margin-top: 1%;">{{ __('AI analysis results for :name', ['name' => $product->product_name]) }}</p>
-
-        <div class="card-container">
-            <div class="card2" style="background-color: #00FF75; border: 1px solid #005b3b; padding-top: 0; padding-bottom: 0;">
-                <dl class="product-details2">
-                    <dt>
-                        <h2>{{ __('Halal Approved') }}</h2>
-                        <p style="color: #333; font-size: 17px;">{{ __('All ingredients are verified for halal compliance.') }}</p>
-                    </dt>
-                    <dd style="text-align: center;">
-                        <h2>{{ number_format($product->market_analysis['marketability_score'] ?? 0, 1) }}%</h2>
-                        <p style="color: #333; font-size: 17px;">{{ __('Market Analysis') }}</p>
-                    </dd>
-                </dl>
-            </div>
+    <section class="banner">
+        <span class="tile"><x-bi.icon name="ok" /></span>
+        <div>
+            <h2>{{ __('Halal Approved') }}</h2>
+            <p>{{ __('All ingredients are verified for halal compliance.') }}</p>
         </div>
-
-        <div class="card-container3">
-            <div class="card-container4">
-                <div class="card2">
-                    <h2 style="font-size: 20px;">{{ __('Marketability Analysis') }}</h2>
-                    <hr>
-                    <div class="card-container">
-                        <div class="card2" style="border: 1px solid #005b3b;">
-                            <p style="color: #333; font-size: 15px; font-weight: bold;">{{ __('Demand Score') }}</p>
-                            <p style="color: darkgreen; font-size: 14px; font-weight: bold;">{{ number_format($product->market_analysis['demand_score'] ?? 0, 1) }}%</p>
-                        </div>
-                        <div class="card2" style="border: 1px solid #0008ff;">
-                            <p style="color: #333; font-size: 15px; font-weight: bold;">{{ __('Sentiment Score') }}</p>
-                            <p style="color: darkblue; font-size: 14px; font-weight: bold;">{{ number_format($product->market_analysis['sentiment_score'] ?? 0, 1) }}%</p>
-                        </div>
-                    </div>
-                    <div class="card-container">
-                        <div class="card2" style="border: 1px solid #ff0000;">
-                            <p style="color: #333; font-size: 15px; font-weight: bold;">{{ __('Competition Score') }}</p>
-                            <p style="color: darkred; font-size: 14px; font-weight: bold;">{{ number_format($product->market_analysis['competition_score'] ?? 0, 1) }}%</p>
-                        </div>
-                        <div class="card2" style="border: 1px solid #ff8400;">
-                            <p style="color: #333; font-size: 15px; font-weight: bold;">{{ __('Trend Score') }}</p>
-                            <p style="color: darkorange; font-size: 14px; font-weight: bold;">{{ number_format($product->market_analysis['trend_score'] ?? 0, 1) }}%</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card2">
-                    <h2 style="font-size: 21px;">{{ __('Ingredient Image') }}</h2>
-                    <a href="{{ route('distributor.analysis-history.review.image', $product) }}" target="_blank" rel="noopener">
-                        <img class="ingredient-image" src="{{ route('distributor.analysis-history.review.image', $product) }}" alt="{{ __('Ingredient Image') }}: {{ $product->product_name }}">
-                    </a>
-                </div>
-
-                @include('bilingual.partials.ingredients')
-            </div>
-
-            <div class="card-container4">
-                <div class="card" style="margin-top: 8%;">
-                    <h2>{{ __('Price Suggestion') }}</h2>
-                    <hr>
-                    <dl class="product-details" style="text-align: left;">
-                        <dt>{{ __('Category:') }}</dt>
-                        <dd>{{ $product->category ? __($product->category) : '' }}</dd>
-
-                        <dt>{{ __('Price Range:') }}</dt>
-                        <dd>RM{{ $product->market_analysis['suggested_price_min'] ?? '' }} - RM{{ $product->market_analysis['suggested_price_max'] ?? '' }}</dd>
-                    </dl>
-                </div>
-
-                <div class="card2" style="background-color: #F9F9F9; border: 1px solid #909090;">
-                    <h2 style="text-align: center;">{{ __('Reviewer Note:') }}</h2>
-                    <hr>
-                    @if($product->note=="")
-                        <p style="margin-bottom: 5%; text-align: center;">{{ __('No note available from reviewer.') }}</p>
-                    @else
-                        <p id="officer-note" lang="en" style="margin-bottom: 5%; text-align: left;">{{ $product->note }}</p>
-                    @endif
-                </div>
-
-                <div class="card2" style="background-color: #B9B9B9; border: 1px solid #909090;">
-                    <h2 style="text-align: center;">{{ __('AI Recommendations:') }}</h2>
-                    @php($translate = app()->getLocale() === 'th' && filled($product->recommendation))
-                    @if ($translate)
-                        <p id="recommendation-note" role="status" style="text-align: center; color: #444; font-size: 14px; margin-top: 0;">{{ __('Translating to Thai...') }}</p>
-                    @endif
-                    <hr>
-                    <p id="recommendation" lang="en" style="margin-bottom: 5%; text-align: left; white-space: pre-line; line-height: 1.7;">{{ $product->recommendation }}</p>
-                    @if ($translate)
-                        <details id="recommendation-original" hidden>
-                            <summary style="cursor: pointer; font-weight: bold;">{{ __('Original recommendation (English)') }}</summary>
-                            <p lang="en" style="text-align: left; white-space: pre-line; line-height: 1.6; font-size: 14px;">{{ $product->recommendation }}</p>
-                        </details>
-                        <script>
-                            // show the English text first, then swap in the Thai translation when it is ready
-                            (async () => {
-                                const note = document.getElementById('recommendation-note');
-                                try {
-                                    const response = await fetch(@json(route('bi.distributor.analysis-history.recommendation-th', $product)), { headers: { Accept: 'application/json' } });
-                                    if (!response.ok) throw new Error(response.status);
-                                    const box = document.getElementById('recommendation');
-                                    box.textContent = (await response.json()).text;
-                                    box.lang = 'th';
-                                    note.textContent = @json(__('Translated by AI. The English version is the original.'));
-                                    document.getElementById('recommendation-original').hidden = false;
-                                } catch (error) {
-                                    note.textContent = @json(__('AI recommendation is written in English.'));
-                                }
-                            })();
-                        </script>
-                    @endif
-                </div>
-            </div>
+        <div class="score">
+            <b>{{ isset($market['marketability_score']) ? number_format($market['marketability_score'], 1).'%' : '-' }}</b>
+            <span>{{ __('Market Score') }}</span>
         </div>
     </section>
+
+    <div class="result">
+        <div class="stack">
+            <section class="card">
+                <div class="card-head"><h2>{{ __('Marketability Analysis') }}</h2></div>
+                <div class="card-body">
+                    @foreach ($scores as [$key, $icon, $label])
+                        @continue(! isset($market[$key]))
+                        <div class="score-row {{ $market[$key] < 50 ? 'low' : '' }}">
+                            <span class="name"><x-bi.icon :name="$icon" />{{ __($label) }}</span>
+                            <span class="bar"><i style="width: {{ max(0, min(100, $market[$key])) }}%"></i></span>
+                            <b>{{ number_format($market[$key], 1) }}%</b>
+                        </div>
+                    @endforeach
+                    <p class="small" style="margin-top: 10px">{{ __('Low competition score = crowded market.') }}</p>
+                </div>
+            </section>
+            @include('bilingual.partials.ingredients')
+            @include('bilingual.partials.labelImage')
+        </div>
+
+        <div class="stack">
+            <section class="card">
+                <div class="card-head"><h2>{{ __('Price Suggestion') }}</h2></div>
+                <div class="card-body">
+                    <dl class="pairs">
+                        <div><dt>{{ __('Category') }}</dt><dd>{{ $product->category ? __($product->category) : '-' }}</dd></div>
+                        <div>
+                            <dt>{{ __('Suggested price') }}</dt>
+                            <dd>{{ isset($market['suggested_price_min'], $market['suggested_price_max']) ? 'RM'.number_format($market['suggested_price_min'], 2).' - RM'.number_format($market['suggested_price_max'], 2) : '-' }}</dd>
+                        </div>
+                    </dl>
+                    @if ($suitability)
+                        <div class="fit {{ $suitability === 'Suitable' ? '' : 'orange' }}">
+                            <x-bi.icon name="{{ $suitability === 'Suitable' ? 'ok' : 'warn' }}" />
+                            <b>{{ __($suitability) }}</b>
+                            <span class="muted">{{ __('for the Malaysian market') }}</span>
+                        </div>
+                    @endif
+                </div>
+            </section>
+
+            <section class="card advice">
+                <div class="card-head"><h2>{{ __('AI Recommendations') }}</h2><x-bi.icon name="spark" /></div>
+                <div class="card-body" style="padding-top: 12px">
+                    @if ($translate)
+                        <p id="recommendation-note" class="small" role="status">{{ __($thai ? 'Translated by AI. The English version is the original.' : 'Translating to Thai...') }}</p>
+                    @endif
+                    <div id="recommendation" lang="{{ $thai ? 'th' : 'en' }}">
+                        @if ($split)
+                            @foreach ($headings as $i => [$icon, $heading])
+                                <div class="item">
+                                    <x-bi.icon :name="$icon" />
+                                    <div><h3 lang="{{ app()->getLocale() }}">{{ __($heading) }}</h3><p data-part="{{ $i + 1 }}">{{ $shown[$i + 1] }}</p></div>
+                                </div>
+                            @endforeach
+                        @else
+                            <p data-part="all" style="white-space: pre-line">{{ $thai ?: $product->recommendation ?: '-' }}</p>
+                        @endif
+                    </div>
+                    <p class="small" style="margin-top: 10px">{{ __('Decision support only. This is not an official halal certification.') }}</p>
+                    @if ($translate)
+                        <details id="recommendation-original" @if (! $thai) hidden @endif>
+                            <summary>{{ __('Original recommendation (English)') }}</summary>
+                            <p lang="en">{{ $product->recommendation }}</p>
+                        </details>
+                    @endif
+                </div>
+            </section>
+
+            @include('bilingual.partials.reviewerNote')
+        </div>
+    </div>
+@endsection
+
+@section('script')
+    @if ($translate && ! $thai)
+        <script>
+            // show the English text first, then swap in the Thai translation when it is ready
+            (async () => {
+                const note = document.getElementById('recommendation-note');
+                try {
+                    const { text } = await fetchTranslation(@json(route('bi.distributor.analysis-history.recommendation-th', $product)));
+                    if (!text) throw new Error('not translated');
+                    const thai = Object.fromEntries([...text.matchAll(/^(\d)\. [^:\n]+: (.+)$/gm)].map((part) => [part[1], part[2]]));
+                    const boxes = [...document.querySelectorAll('[data-part]')];
+                    if (boxes.some((box) => box.dataset.part !== 'all' && !thai[box.dataset.part])) throw new Error('missing part');
+                    boxes.forEach((box) => { box.textContent = thai[box.dataset.part] || text; });
+                    document.getElementById('recommendation').lang = 'th';
+                    note.textContent = @json(__('Translated by AI. The English version is the original.'));
+                    document.getElementById('recommendation-original').hidden = false;
+                } catch (error) {
+                    note.textContent = @json(__('AI recommendation is written in English.'));
+                }
+            })();
+        </script>
+    @endif
 @endsection

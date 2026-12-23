@@ -1,65 +1,51 @@
-{{-- Ingredient table + the original Thai label text, so both sides can check the same thing.
+{{-- Ingredients + the original Thai label text, so both sides can check the same thing.
      The English name always stays visible, because that is what the halal check used. --}}
 @php
-    $statusColour = fn ($status) => match ($status) {
-        'Doubtful' => 'darkorange',
-        'Non-Halal', 'Non-halal' => 'darkred',
-        default => 'darkgreen',
-    };
+    $showThai = app()->getLocale() === 'th' && auth()->user()?->status === 'distributor';
+    $thai = $showThai ? app(\App\Services\ThaiTranslator::class)->cachedDetails($product) : null;
 @endphp
-
-<div class="card2">
-    <h2 style="font-size: 20px;">{{ __('Ingredient Analysis') }}</h2>
-    @if (app()->getLocale() === 'th')
-        <p style="color: #666; font-size: 14px; margin-top: 0;">{{ __('Ingredient names come from the English translation.') }}</p>
-    @endif
-    <hr>
-
-    <table>
-        <tr>
-            <th>{{ __('Ingredient') }}</th>
-            <th>{{ __('Status') }}</th>
-        </tr>
-        @foreach ($product->ingredient_results ?? [] as $ingredient)
-            <tr>
-                <td class="ingredient-name">{{ $ingredient['ingredient'] ?? '' }}</td>
-                <td style="color: {{ $statusColour($ingredient['status'] ?? '') }};">
-                    {{ __($ingredient['status'] ?? '') }}
-                </td>
-            </tr>
-        @endforeach
-    </table>
+<section class="card">
+    <div class="card-head"><h2>{{ __('Ingredient Analysis') }}</h2></div>
+    <div class="ingredients">
+        @forelse ($product->ingredient_results ?? [] as $ingredient)
+            @php($status = $ingredient['status'] ?? '')
+            <div class="ingredient {{ ['doubtful' => 'orange', 'non-halal' => 'red'][strtolower($status)] ?? '' }}">
+                @php($name = $ingredient['ingredient'] ?? '')
+                @php($thaiName = $thai['ingredients'][trim(preg_replace('/\s+/u', ' ', $name))] ?? null)
+                <div class="ingredient-name">@if ($thaiName)<span lang="th">{{ $thaiName }}</span><small lang="en">{{ $name }}</small>@else{{ $name }}@endif</div>
+                <x-bi.badge :status="$status" />
+            </div>
+        @empty
+            <p class="muted">-</p>
+        @endforelse
+    </div>
 
     @if ($product->raw_ocr_text)
-        <details style="margin-top: 1rem;">
-            <summary style="cursor: pointer; font-weight: bold;">{{ __('Original Thai label text') }}</summary>
-            <p lang="th" style="white-space: pre-line; color: #444; font-size: 15px; line-height: 1.6;">{{ $product->raw_ocr_text }}</p>
+        <details class="text">
+            <summary>{{ __('Original Thai label text') }}</summary>
+            <p lang="th">{{ $product->raw_ocr_text }}</p>
         </details>
     @endif
     @if ($product->translated_text)
-        <details style="margin-top: 0.5rem;">
-            <summary style="cursor: pointer; font-weight: bold;">{{ __('Translated ingredient text (English)') }}</summary>
-            <p lang="en" style="white-space: pre-line; color: #444; font-size: 15px; line-height: 1.6;">{{ $product->translated_text }}</p>
+        <details class="text">
+            <summary>{{ __('Translated ingredient text (English)') }}</summary>
+            <p lang="en">{{ $product->translated_text }}</p>
         </details>
     @endif
-    <br>
-</div>
+</section>
 
-{{-- Thai page of the distributor: put the Thai names above the English ones, and translate the officer note --}}
-@if (app()->getLocale() === 'th' && auth()->user()?->status === 'distributor')
+{{-- Thai is not ready yet: wait for it, then put the Thai names above the English ones --}}
+@if ($showThai && ! $thai && ($product->ingredient_results || filled($product->note)))
     <script>
         window.addEventListener('DOMContentLoaded', async () => {
             try {
-                const response = await fetch(@json(route('bi.distributor.analysis-history.details-th', $product)), { headers: { Accept: 'application/json' } });
-                if (!response.ok) return; // keep the English text
-                const details = await response.json();
+                const details = await fetchTranslation(@json(route('bi.distributor.analysis-history.details-th', $product)));
 
                 const addThai = (element, thai) => {
-                    const english = document.createElement('div');
+                    const english = document.createElement('small');
                     english.lang = 'en';
-                    english.style.cssText = 'color: #757575; font-size: 13px;';
                     english.textContent = element.textContent.trim();
-                    const text = document.createElement('div');
+                    const text = document.createElement('span');
                     text.lang = 'th';
                     text.textContent = thai;
                     element.replaceChildren(text, english);

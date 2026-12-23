@@ -40,6 +40,8 @@ Route::prefix('bi')->name('bi.')->middleware(SetLocale::class)->group(function (
     Route::get('login', fn () => view('bilingual.login'))->name('login');
     Route::post('login', function (Request $request) {
         app(LoginController::class)->store($request);
+        // start in the language of the role (distributor Thai, staff English), whatever the login page was showing
+        $request->session()->forget('locale');
 
         return redirect()->route('bi.home');
     })->name('login.store');
@@ -93,7 +95,7 @@ Route::prefix('bi')->name('bi.')->middleware(SetLocale::class)->group(function (
                 'totalApproved' => $products->clone()->where('status', 'Approved')->count(),
                 'totalRejected' => $products->clone()->where('status', 'Rejected')->count(),
                 'totalDoubtful' => $products->clone()->where('status', 'Doubtful')->count(),
-                'recentProducts' => $products->clone()->orderByDesc('created_at')->take(5)->get(),
+                'recentProducts' => $products->clone()->orderByDesc('created_at')->get(),
             ]);
         })->name('analysis-history');
 
@@ -120,21 +122,20 @@ Route::prefix('bi')->name('bi.')->middleware(SetLocale::class)->group(function (
             return redirect()->route('bi.distributor.analysis-history.review', $product);
         })->name('analysis-history.verify');
 
-        // Thai text for the result page. On failure (502) the page keeps showing the English text.
+        // Thai text for the result page. When it is not ready yet, the queue translates it and the page asks again (202),
+        // so a slow translation never blocks the website.
         Route::get('analysis-history/{product}/recommendation-th', function (Request $request, Product $product, ThaiTranslator $translator) {
             abort_unless($request->user()->products()->whereKey($product->getKey())->exists(), 404);
-            $text = $translator->recommendation($product);
-            abort_if($text === null, 502);
+            $text = $translator->cachedRecommendation($product) ?? $translator->prepare($product)->cachedRecommendation($product);
 
-            return response()->json(['text' => $text]);
+            return response()->json(['text' => $text], $text === null ? 202 : 200);
         })->name('analysis-history.recommendation-th');
 
         Route::get('analysis-history/{product}/details-th', function (Request $request, Product $product, ThaiTranslator $translator) {
             abort_unless($request->user()->products()->whereKey($product->getKey())->exists(), 404);
-            $details = $translator->details($product);
-            abort_if($details === null, 502);
+            $details = $translator->cachedDetails($product) ?? $translator->prepare($product)->cachedDetails($product);
 
-            return response()->json($details);
+            return response()->json($details ?? (object) [], $details === null ? 202 : 200);
         })->name('analysis-history.details-th');
 
         Route::get('profile', function (Request $request) {
@@ -150,12 +151,15 @@ Route::prefix('bi')->name('bi.')->middleware(SetLocale::class)->group(function (
             abort_unless($request->user()->status === 'staff', 403);
             $now = now();
             $reviewed = Product::with('user')->where('reviewer_id', $request->user()->id);
+            $week = $reviewed->clone()->whereBetween('updated_at', [$now->copy()->subDays(7), $now]);
 
             return view('bilingual.staffDashboard', [
                 'pendingVerification' => Product::with('user')->where('status', 'Verifying')->orderBy('created_at')->take(3)->get(),
                 'totalPending' => Product::where('status', 'Verifying')->count(),
                 'todayActivity' => $reviewed->clone()->whereBetween('updated_at', [$now->copy()->subHours(24), $now])->orderByDesc('updated_at')->get(),
-                'weeklyUpdatedCount' => $reviewed->clone()->whereBetween('updated_at', [$now->copy()->subDays(7), $now])->count(),
+                'weeklyUpdatedCount' => $week->count(),
+                'weeklyApproved' => $week->clone()->where('status', 'Approved')->count(),
+                'weeklyRejected' => $week->clone()->where('status', 'Rejected')->count(),
             ]);
         })->name('dashboard');
 
@@ -178,7 +182,11 @@ Route::prefix('bi')->name('bi.')->middleware(SetLocale::class)->group(function (
             abort_unless($request->user()->status === 'staff', 403);
             $ids = $request->validate(['products' => ['required', 'array', 'max:200'], 'products.*' => ['integer']])['products'];
 
-            return response()->json(['names' => (object) $translator->englishNames(Product::whereKey($ids)->get())]);
+            $thai = Product::whereKey($ids)->get()->filter(fn ($product) => preg_match('/\p{Thai}/u', $product->product_name));
+            $thai->reject(fn ($product) => $translator->cachedEnglishName($product->product_name))->each(fn ($product) => $translator->prepare($product));
+            $names = $thai->mapWithKeys(fn ($product) => [$product->product_id => $translator->cachedEnglishName($product->product_name)])->filter();
+
+            return response()->json(['names' => (object) $names->all()], $names->count() < $thai->count() ? 202 : 200);
         })->name('product-names');
 
         Route::get('verification-queue', function (Request $request) {

@@ -1,73 +1,70 @@
-@extends('bilingual.layout.layoutStaff')
+@extends('bilingual.layout.layoutApp')
 
-<title>{{ __('Product Verification') }}</title>
-
-@section('style')
+@section('back')
+    <a class="back" href="{{ route('bi.staff.verification-queue') }}"><x-bi.icon name="back" />{{ __('Back to Verification Queue') }}</a>
 @endsection
+@section('title', __('Product Verification'))
+@section('subtitle', __('Review and verify doubtful ingredients'))
 
 @section('content')
-    <section>
-        <a href="{{ route('bi.staff.verification-queue') }}" class="nav-back">🡰 {{ __('Back to Verification Queue') }}</a><br>
-        <p style="margin-bottom: 0; font-size: 30px; font-weight: bold;">{{ __('Product Verification') }}</p>
-        <p style="font-size: 17px; color: #666; margin-top: 1%;">{{ __('Review and verify doubtful ingredients') }}</p>
+    @php
+        $image = route('staff.verification-queue.image', $product);
+        $doubtful = collect($product->ingredient_results ?? [])->filter(fn ($item) => strtolower($item['status'] ?? '') === 'doubtful')->count();
+    @endphp
+    @include('bilingual.partials.messages')
 
-        <div class="card-container3">
-            <div class="card-container4">
-                <div class="card2">
-                    <h2 style="font-size: 21px; margin-bottom: 5%">{{ __('Product Details') }}</h2>
-                    <dl class="product-details">
-                        <dt style="font-size: 17px; font-weight: normal;">{{ __('Product ID:') }}</dt>
-                        <dd style="font-size: 15px; color: #575757;">{{ $product->product_id }}</dd>
+    <div class="result">
+        <div class="stack">
+            <section class="card">
+                <div class="card-head"><h2>{{ __('Product Details') }}</h2><span class="small">{{ __('Product ID:') }} {{ $product->product_id }}</span></div>
+                <dl class="card-body grid2 facts">
+                    <div><dt>{{ __('Product Name') }}</dt><dd><x-bi.product-name :product="$product" both /></dd></div>
+                    <div><dt>{{ __('Company Name') }}</dt><dd>{{ $product->user->company_name }}</dd></div>
+                    <div><dt>{{ __('Submitted By:') }}</dt><dd>{{ $product->user->first_name }} {{ $product->user->last_name }}</dd></div>
+                    <div><dt>{{ __('Date Submitted') }}</dt><dd>{{ $product->created_at->format('d/m/Y') }}</dd></div>
+                </dl>
+            </section>
 
-                        <dt style="font-size: 17px; font-weight: normal;">{{ __('Product Name:') }}</dt>
-                        <dd class="product-name" data-product="{{ $product->product_id }}" style="font-size: 15px; color: #575757;">{{ $product->product_name }}</dd>
-
-                        <dt style="font-size: 17px; font-weight: normal;">{{ __('Company Name:') }}</dt>
-                        <dd style="font-size: 15px; color: #575757;">{{ $product->user->company_name }}</dd>
-
-                        <dt style="font-size: 17px; font-weight: normal;">{{ __('Submitted By:') }}</dt>
-                        <dd style="font-size: 15px; color: #575757;">{{ $product->user->first_name }} {{ $product->user->last_name }}</dd>
-
-                        <dt style="font-size: 17px; font-weight: normal;">{{ __('Submitted Date:') }}</dt>
-                        <dd style="font-size: 15px; color: #575757; margin-bottom: 2%">{{ $product->created_at->format('d/m/Y') }}</dd>
-                    </dl>
+            <section class="card">
+                <div class="card-head">
+                    <h2>{{ __('Uploaded Ingredient Image') }}</h2>
+                    <a href="{{ route('staff.verification-queue.image.download', $product) }}"><x-bi.icon name="dl" />{{ __('Download Image') }}</a>
                 </div>
+                <a class="label-photo" href="{{ $image }}" target="_blank" rel="noopener">
+                    <img src="{{ $image }}" alt="{{ __('Ingredient Image') }}: {{ $product->product_name }}">
+                </a>
+            </section>
 
-                <div class="card2">
-                    <h2 style="font-size: 21px;">{{ __('Uploaded Ingredient Image') }}</h2>
-                    <a href="{{ route('staff.verification-queue.image', $product) }}" target="_blank" rel="noopener">
-                        <img class="ingredient-image" src="{{ route('staff.verification-queue.image', $product) }}" alt="{{ __('Ingredient Image') }}: {{ $product->product_name }}">
-                    </a>
-                    <p style="margin-bottom: 2%; margin-top: 2%;" class="download">
-                        <a style="color: #fff; text-decoration: none; font-size: 15px;" href="{{ route('staff.verification-queue.image.download', $product) }}">{{ __('Download Image') }}</a>
-                    </p>
-                </div>
-            </div>
+            @include('bilingual.partials.ingredients')
+        </div>
 
-            <div class="card-container4">
-                <div style="margin-top: 7%">
-                    @include('bilingual.partials.ingredients')
-                </div>
+        <div class="stack">
+            <section class="banner centre {{ $doubtful ? 'orange' : '' }}" style="margin: 0">
+                <span class="tile {{ $doubtful ? 'orange' : '' }}"><x-bi.icon name="{{ $doubtful ? 'warn' : 'ok' }}" /></span>
+                <h2 class="count">{{ $doubtful }}</h2>
+                <h3>{{ __('Doubtful ingredients') }}</h3>
+            </section>
 
-                @if ($product->status === 'Verifying')
-                    <div class="card2" style="margin-bottom: 15%">
-                        <h2 style="font-size: 21px; margin-bottom: 10%;">{{ __('Verification Decision') }}</h2>
+            <section class="card">
+                <div class="card-head"><h2>{{ __('Verification Decision') }}</h2></div>
+                <div class="card-body">
+                    @if ($product->status === 'Verifying')
                         <form method="POST" action="{{ route('bi.staff.verification-queue.review.update', $product) }}">
                             @csrf
-                            <label for="comment" style="font-size: 17px; font-weight: normal;">{{ __('Notes (optional):') }}</label>
-                            <textarea id="comment" name="comment" rows="4" placeholder="{{ __('Add any comments or notes here...') }}" maxlength="255"></textarea>
-                            <br><br>
-                            <button type="submit" name="status" value="Approved">{{ __('Approve Product') }}</button>
-                            <button type="submit" name="status" value="Rejected" style="width: 100%">{{ __('Reject Product') }}</button>
+                            <div class="field">
+                                <label for="comment">{{ __('Notes (optional):') }}</label>
+                                <textarea class="input" id="comment" name="comment" placeholder="{{ __('Add any comments or notes here...') }}" maxlength="255">{{ old('comment') }}</textarea>
+                            </div>
+                            <div class="stack" style="gap: 12px">
+                                <button class="button wide" type="submit" name="status" value="Approved"><x-bi.icon name="ok" />{{ __('Approve Product') }}</button>
+                                <button class="button red wide" type="submit" name="status" value="Rejected"><x-bi.icon name="x" />{{ __('Reject Product') }}</button>
+                            </div>
                         </form>
-                    </div>
-                @else
-                    <div class="card2" style="margin-bottom: 15%">
-                        <h2 style="font-size: 21px;">{{ __('Verification Decision') }}</h2>
+                    @else
                         <p>{{ __('This product is :status and is not waiting for staff verification.', ['status' => __($product->status)]) }}</p>
-                    </div>
-                @endif
-            </div>
+                    @endif
+                </div>
+            </section>
         </div>
-    </section>
+    </div>
 @endsection

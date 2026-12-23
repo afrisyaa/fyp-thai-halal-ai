@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class BilingualTest extends TestCase
@@ -89,7 +90,9 @@ class BilingualTest extends TestCase
         $this->actingAs($owner)->get($url)->assertOk()->assertJson(['text' => 'คำแนะนำ']);
         $this->get($url)->assertOk();
         Http::assertSentCount(1);
-        $this->get(route('bi.distributor.analysis-history.review', $product))->assertOk()->assertSee('recommendation-note');
+        // the page shows the Thai text at once, without asking for it
+        $this->get(route('bi.distributor.analysis-history.review', $product))->assertOk()->assertSee('recommendation-note')
+            ->assertSee('คำแนะนำ')->assertDontSee('not translated');
 
         $this->actingAs(User::factory()->create(['status' => 'distributor']))->get($url)->assertNotFound();
     }
@@ -101,7 +104,7 @@ class BilingualTest extends TestCase
         $product = $owner->products()->create(['product_name' => 'Tea', 'ingredient_image' => 'x.jpg',
             'status' => 'Approved', 'recommendation' => 'Other advice']);
 
-        $this->actingAs($owner)->get(route('bi.distributor.analysis-history.recommendation-th', $product))->assertStatus(502);
+        $this->actingAs($owner)->get(route('bi.distributor.analysis-history.recommendation-th', $product))->assertStatus(202);
         $this->assertNull(Cache::get('typhoon-recommendation-th:'.hash('sha256', 'Other advice')));
     }
 
@@ -156,5 +159,97 @@ class BilingualTest extends TestCase
         $this->actingAs($owner)->get(route('bi.distributor.analysis-history.recommendation-th', $product))->assertOk();
         $this->get(route('bi.distributor.analysis-history.details-th', $product))->assertOk();
         Http::assertSentCount(3);
+    }
+
+    public function test_login_starts_in_the_language_of_the_role(): void
+    {
+        foreach (['distributor' => ['en', 'th'], 'staff' => ['th', 'en']] as $role => [$loginPage, $expected]) {
+            $user = User::factory()->create(['status' => $role, 'password' => 'secret-password']);
+            $this->get(route('bi.lang', $loginPage));
+            $this->post(route('bi.login.store'), ['email' => $user->email, 'password' => 'secret-password'])->assertRedirect(route('bi.home'));
+            $this->get(route("bi.$role.dashboard"))->assertOk()->assertSee('<html lang="'.$expected.'">', false);
+
+            // the switch still works after login
+            $this->get(route('bi.lang', $loginPage));
+            $this->get(route("bi.$role.dashboard"))->assertSee('<html lang="'.$loginPage.'">', false);
+            $this->post(route('logout'));
+        }
+    }
+
+    public function test_a_missing_translation_is_queued_once_and_does_not_block_the_page(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $owner = User::factory()->create(['status' => 'distributor']);
+        $product = $owner->products()->create(['product_name' => 'ชาเย็น', 'ingredient_image' => 'x.jpg', 'status' => 'Approved',
+            'recommendation' => 'Waiting advice', 'ingredient_results' => [['ingredient' => 'salt', 'status' => 'Halal']]]);
+
+        $this->actingAs($owner)->get(route('bi.distributor.analysis-history.recommendation-th', $product))->assertStatus(202);
+        $this->get(route('bi.distributor.analysis-history.details-th', $product))->assertStatus(202);
+        $this->actingAs(User::factory()->create(['status' => 'staff']))
+            ->get(route('bi.staff.product-names', ['products' => [$product->product_id]]))->assertStatus(202);
+        Queue::assertPushed(TranslateProductToThai::class, 1);
+        Http::assertNothingSent();
+    }
+
+    public function test_result_page_shows_the_scores_and_the_four_parts_of_the_recommendation(): void
+    {
+        $owner = User::factory()->create(['status' => 'distributor']);
+        $product = $owner->products()->create(['product_name' => 'Tea', 'ingredient_image' => 'x.jpg', 'status' => 'Approved', 'category' => 'Drinks',
+            'market_analysis' => ['demand_score' => 89.77, 'competition_score' => 20, 'marketability_score' => 76.98],
+            'recommendation' => "1. Halal screening status: Part one\n2. Market opportunity analysis: Part two\n3. Business recommendation: Part three\n"
+                ."4. Suggested market strategy: Part four\n5. Suitability for Malaysian halal market: Suitable\n\nDisclaimer"]);
+        $url = route('bi.distributor.analysis-history.review', $product);
+
+        $this->get(route('bi.lang', 'en'));
+        $this->actingAs($owner)->get($url)->assertOk()->assertSee('77.0%')->assertSee('89.8%')->assertSee('Suitable')
+            ->assertSee('<p data-part="4">Part four</p>', false)->assertDontSee('Halal screening status: Part one');
+        $this->get(route('bi.lang', 'th'));
+        $this->get($url)->assertSee('โอกาสทางการตลาด')->assertSee('เหมาะสม');
+
+        // another text format is still shown as one text
+        $product->update(['recommendation' => 'Free text']);
+        $this->get($url)->assertOk()->assertSee('Free text');
+    }
+
+    public function test_every_product_status_opens_in_both_languages(): void
+    {
+        $owner = User::factory()->create(['status' => 'distributor']);
+        $staff = User::factory()->create(['status' => 'staff']);
+        foreach (['en', 'th'] as $language) {
+            foreach (['Pending', 'Doubtful', 'Verifying', 'Approved', 'Rejected'] as $status) {
+                $product = $owner->products()->create(['product_name' => 'Tea', 'ingredient_image' => 'x.jpg', 'status' => $status]);
+                $this->get(route('bi.lang', $language));
+                $this->actingAs($owner)->get(route('bi.distributor.analysis-history.review', $product))->assertOk();
+                $this->actingAs($staff)->get(route('bi.staff.verification-queue.review', $product))->assertOk();
+            }
+            foreach (['dashboard', 'upload-product', 'analysis-history', 'profile'] as $page) {
+                $this->actingAs($owner)->get(route("bi.distributor.$page"))->assertOk();
+            }
+        }
+    }
+
+    public function test_weekly_performance_counts_approved_and_rejected_separately(): void
+    {
+        $staff = User::factory()->create(['status' => 'staff']);
+        $owner = User::factory()->create(['status' => 'distributor']);
+        foreach (['Approved', 'Approved', 'Rejected'] as $status) {
+            $owner->products()->create(['product_name' => 'Tea', 'ingredient_image' => 'x.jpg', 'status' => $status, 'reviewer_id' => $staff->id]);
+        }
+
+        $this->actingAs($staff)->get(route('bi.staff.dashboard'))->assertOk()
+            ->assertViewHas('weeklyUpdatedCount', 3)->assertViewHas('weeklyApproved', 2)->assertViewHas('weeklyRejected', 1);
+    }
+
+    public function test_officer_lists_use_english_and_the_review_page_shows_both_names(): void
+    {
+        Cache::forever('typhoon-name-en:'.hash('sha256', 'ชาไทย'), 'Thai tea');
+        $product = User::factory()->create(['status' => 'distributor'])->products()
+            ->create(['product_name' => 'ชาไทย', 'ingredient_image' => 'x.jpg', 'status' => 'Verifying']);
+
+        $this->get(route('bi.lang', 'en'));
+        $this->actingAs(User::factory()->create(['status' => 'staff']));
+        $this->get(route('bi.staff.verification-queue'))->assertSee('>Thai tea</span>', false);
+        $this->get(route('bi.staff.verification-queue.review', $product))->assertSee('Thai tea<small lang="th">ชาไทย</small>', false);
     }
 }

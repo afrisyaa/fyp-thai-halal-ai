@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\TranslateProductToThai;
 use App\Models\Product;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -19,7 +20,7 @@ class ThaiTranslator
             return null;
         }
 
-        $key = 'typhoon-recommendation-th:'.hash('sha256', $product->recommendation);
+        $key = $this->recommendationKey($product);
         if ($text = Cache::get($key)) {
             return $text;
         }
@@ -41,7 +42,7 @@ class ThaiTranslator
             return null;
         }
 
-        $key = 'typhoon-details-th:'.hash('sha256', json_encode([$names, $note]));
+        $key = $this->detailsKey($product);
         if ($details = Cache::get($key)) {
             return $details;
         }
@@ -52,6 +53,8 @@ class ThaiTranslator
         }
         if (! empty($details['ingredients']) && ($note === '' || ! empty($details['note']))) {
             Cache::forever($key, $details);
+        } else {
+            Cache::put($key, $details, now()->addMinutes(10)); // one part failed: show the rest, try again later
         }
 
         return $details;
@@ -61,18 +64,60 @@ class ThaiTranslator
     public function englishNames(Collection $products): array
     {
         $names = $products->pluck('product_name', 'product_id')->filter(fn ($name) => preg_match('/\p{Thai}/u', $name));
-        $key = fn ($name) => 'typhoon-name-en:'.hash('sha256', $name);
-        $english = $names->unique()->mapWithKeys(fn ($name) => [$name => Cache::get($key($name))])->filter();
+        $english = $names->unique()->mapWithKeys(fn ($name) => [$name => $this->cachedEnglishName($name)])->filter();
         $missing = $names->unique()->reject(fn ($name) => $english->has($name))->values();
 
         if ($missing->isNotEmpty()) {
             foreach ($this->ask('translate-names', ['names' => $missing->all()])['names'] ?? [] as $name => $text) {
-                Cache::forever($key($name), $text);
+                Cache::forever($this->nameKey($name), $text);
                 $english[$name] = $text;
             }
         }
 
         return $names->map(fn ($name) => $english[$name] ?? null)->filter()->all();
+    }
+
+    // Translate in the background. Asked again by a waiting page, the same product is only queued once.
+    public function prepare(Product $product): self
+    {
+        if (Cache::add('translating-product:'.$product->getKey(), true, 90)) {
+            TranslateProductToThai::dispatch($product->getKey());
+        }
+
+        return $this;
+    }
+
+    // The cached... methods return only what was translated before, without asking the AI service
+    public function cachedRecommendation(Product $product): ?string
+    {
+        return filled($product->recommendation) ? Cache::get($this->recommendationKey($product)) : null;
+    }
+
+    public function cachedDetails(Product $product): ?array
+    {
+        return Cache::get($this->detailsKey($product));
+    }
+
+    public function cachedEnglishName(string $name): ?string
+    {
+        return Cache::get($this->nameKey($name));
+    }
+
+    private function recommendationKey(Product $product): string
+    {
+        return 'typhoon-recommendation-th:'.hash('sha256', $product->recommendation);
+    }
+
+    private function detailsKey(Product $product): string
+    {
+        $names = collect($product->ingredient_results)->pluck('ingredient')->filter()->values()->all();
+
+        return 'typhoon-details-th:'.hash('sha256', json_encode([$names, (string) $product->note]));
+    }
+
+    private function nameKey(string $name): string
+    {
+        return 'typhoon-name-en:'.hash('sha256', $name);
     }
 
     private function ask(string $endpoint, array $data): ?array

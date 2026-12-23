@@ -32,5 +32,12 @@ class ThaiRecommendationTests(unittest.TestCase):
             translate_recommendation("hello", None, models=[])
 
 
+class FlavourTest(unittest.TestCase):
+    def test_spicy_is_refused_when_the_english_does_not_say_it(self):
+        from workflow.recommendation_th import thai_problem
+        self.assertIn("spicy", thai_problem("a fresh, sweet option", "เผ็ดหวานอร่อย"))
+        self.assertIsNone(thai_problem("a spicy snack", "ขนมรสเผ็ด"))
+
+
 if __name__ == "__main__":
     unittest.main()

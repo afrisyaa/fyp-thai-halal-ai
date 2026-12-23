@@ -37,7 +37,8 @@ SYSTEM_PROMPT = (
     "with Arabic digits, and do not add new numbers. Keep RM, JAKIM, AI and Google Trends as they are.\n"
     "Use these terms: halal = ฮาลาล, doubtful = น่าสงสัย, screening = การคัดกรอง, "
     "halal certification = การรับรองฮาลาล, approved = อนุมัติ (never use รับรอง for approved), marketability = ศักยภาพทางการตลาด, competition score = คะแนนการแข่งขัน, "
-    "crowded market = ตลาดที่มีการแข่งขันสูง, sentiment = ความรู้สึกของลูกค้า."
+    "crowded market = ตลาดที่มีการแข่งขันสูง, sentiment = ความรู้สึกของลูกค้า, "
+    "fresh = สดใหม่, sweet = หวาน, delicious = อร่อย (never use เผ็ด, it means spicy)."
 )
 
 _LINE_RE = re.compile(r"^\s*(\d)[.)]\s*(.+)$")
@@ -57,6 +58,8 @@ def thai_problem(english: str, thai: str) -> Optional[str]:
         return "broken letters"
     if "รับรอง" in thai and "certif" not in english.lower():
         return "says 'certified' but the English does not"
+    if "เผ็ด" in thai and not re.search(r"spic|chil|pepper|\bhot\b", english, re.I):
+        return "says 'spicy' but the English does not"      # Typhoon wrote this for "fresh, sweet, delicious"
     return None
 
 

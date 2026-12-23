@@ -1,113 +1,53 @@
-@extends('bilingual.layout.layoutStaff')
+@extends('bilingual.layout.layoutApp')
 
-<title>{{ __('Dashboard') }} - {{ __('Staff') }}</title>
-
-@section('style')
-    <style>
-        .nav.active {
-            background-color: rgb(22, 163, 74);
-            color: #fff;
-        }
-    </style>
-@endsection
+@section('title', __('Dashboard'))
+@section('subtitle', __('Human-in-the-loop halal verification system'))
 
 @section('content')
-    <section>
-        <p style="margin-top: 0; margin-bottom: 0; font-size: 30px; font-family: 'Brush Script MT', cursive;">{{ __('Welcome back, :name!', ['name' => Auth::user()->first_name]) }}</p>
-        <br><br>
-        <p style="margin-top: 0; margin-bottom: 0; font-size: 30px; font-weight: bold;">{{ __('Dashboard') }}</p>
-        <p style="font-size: 17px; color: #666; margin-top: 1%;">{{ __('Human-in-the-loop halal verification system') }}</p>
+    <div class="stats">
+        <x-bi.stat icon="clock" colour="orange" :number="$totalPending" :label="__('Pending Reviews')" />
+        <x-bi.stat icon="ok" :number="Auth::user()->approved_products" :label="__('Approved Products')" />
+        <x-bi.stat icon="x" colour="red" :number="Auth::user()->rejected_products" :label="__('Rejected Products')" />
+    </div>
 
-        <div class="card-container">
-            <div class="card">
-                <h2>{{ $totalPending }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">{{ __('Pending Reviews') }}</p>
+    <div class="stack">
+        <section class="card">
+            <div class="card-head">
+                <h2>{{ __('Verification Queue') }}</h2>
+                <a href="{{ route('bi.staff.verification-queue') }}">{{ __('View All') }}<x-bi.icon name="go" /></a>
             </div>
-            <div class="card">
-                <h2>{{ Auth::user()->approved_products }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">{{ __('Approved Products') }}</p>
-            </div>
-            <div class="card">
-                <h2>{{ Auth::user()->rejected_products }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">{{ __('Rejected Products') }}</p>
-            </div>
+            @if ($pendingVerification->isEmpty())
+                <p class="empty">{{ __('No pending verifications.') }}</p>
+            @else
+                @include('bilingual.partials.reviewTable', ['products' => $pendingVerification])
+            @endif
+        </section>
+
+        <div class="columns">
+            <section class="card">
+                <div class="card-head"><h2>{{ __('Today\'s Activity') }}</h2></div>
+                @forelse ($todayActivity as $product)
+                    <div class="row">
+                        <div>
+                            <b><x-bi.product-name :product="$product" /></b>
+                            <small>{{ $product->updated_at->timezone('Asia/Kuala_Lumpur')->format('d/m/Y H:i') }}</small>
+                        </div>
+                        <x-bi.badge :status="$product->status" />
+                    </div>
+                @empty
+                    <p class="empty">{{ __('No products updated in the last 24 hours.') }}</p>
+                @endforelse
+            </section>
+
+            <section class="card">
+                <div class="card-head"><h2>{{ __('Weekly Performance') }}</h2></div>
+                <dl class="card-body pairs">
+                    <div><dt>{{ __('Reviews Completed') }}</dt><dd>{{ $weeklyUpdatedCount }} / 50</dd></div>
+                    <span class="bar"><i style="width: {{ min($weeklyUpdatedCount, 50) * 2 }}%"></i></span>
+                    <div><dt><x-bi.badge status="Approved" /></dt><dd>{{ $weeklyApproved }}</dd></div>
+                    <div><dt><x-bi.badge status="Rejected" /></dt><dd>{{ $weeklyRejected }}</dd></div>
+                </dl>
+            </section>
         </div>
-        
-
-        <div class="card-container">
-            <div class="card2">
-                <h2 style="font-size: 20px;">{{ __('Verification Queue') }}</h2>
-                <hr>
-
-                @if($pendingVerification->isEmpty())
-                    <p style="color: #757575; font-size: 17px;">{{ __('No recent submissions yet.') }}</p>
-                @else
-                    <table>
-                        <tr>
-                            <th>{{ __('Product Name') }}</th>
-                            <th>{{ __('Distributor Name') }}</th>
-                            <th>{{ __('Company Name') }}</th>
-                            <th>{{ __('Date Submitted') }}</th>
-                            <th>{{ __('Action') }}</th>
-                        </tr>
-                        @foreach($pendingVerification as $product)
-                        <tr>
-                            <td class="product-name" data-product="{{ $product->product_id }}">{{ $product->product_name }}</td>
-                            <td>{{ $product->user->first_name }} {{ $product->user->last_name }}</td>
-                            <td>{{ $product->user->company_name }}</td>
-                            <td>{{ $product->created_at->format('d/m/Y') }}</td>
-                            <td><a class="review-button" href="{{ route('bi.staff.verification-queue.review', $product) }}">{{ __('Review') }}</a></td>
-                        </tr>
-                        @endforeach
-                    </table>
-                @endif
-            </div>
-        </div>
-
-        <div class="card-container">
-            <div class="card2">
-                <h2 style="font-size: 20px;">{{ __('Today\'s Activity') }}</h2>
-                <hr>
-
-                @if($todayActivity->isEmpty())
-                    <p style="color: #757575; font-size: 17px;">{{ __('No products updated in the last 24 hours.') }}</p>
-                @else
-                    <table>
-                        <tr>
-                            <th>{{ __('Product Name') }}</th>
-                            <th>{{ __('Distributor Name') }}</th>
-                            <th>{{ __('Status') }}</th>
-                            <th>{{ __('Reviewed') }}</th>
-                            <th>{{ __('Action') }}</th>
-                        </tr>
-                        @foreach($todayActivity as $product)
-                        <tr>
-                            <td class="product-name" data-product="{{ $product->product_id }}">{{ $product->product_name }}</td>
-                            <td>{{ $product->user->first_name }} {{ $product->user->last_name }}</td>
-                            <td>{{ __($product->status) }}</td>
-                            <td>{{ $product->updated_at->timezone('Asia/Kuala_Lumpur')->format('d/m/Y H:i') }}</td>
-                            <td><a class="review-button" href="{{ route('bi.staff.verification-queue.review', $product) }}">{{ __('View') }}</a></td>
-                        </tr>
-                        @endforeach
-                    </table>
-                @endif
-            </div>
-            
-            <div class="card2">
-                <h2 style="font-size: 20px;">{{ __('Weekly Performance') }}</h2>
-                <hr><br>
-                <label for="weekly-progress">{{ __('Reviews Completed') }} <span style="margin-left: 15rem;">{{ $weeklyUpdatedCount }} / 50</label>
-                <progress id="weekly-progress" value="{{ min($weeklyUpdatedCount, 50) }}" max="50">
-                    {{ min($weeklyUpdatedCount, 50) }} / 50
-                </progress>
-
-                <div class="card-approve">
-                    <label for="approved">{{ __('Approved Products') }} <span style="margin-left: 225px;">{{ $weeklyUpdatedCount }}</label>
-                </div>
-                <div class="card-reject">
-                    <label for="approved">{{ __('Rejected Products') }} <span style="margin-left: 235px;">{{ $weeklyUpdatedCount }}</label>
-                </div>
-            </div>
-        </div>
-    </section>
+    </div>
 @endsection
