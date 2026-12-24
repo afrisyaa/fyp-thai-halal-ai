@@ -1,65 +1,79 @@
 @extends('layout.layoutAdmin')
 
-<title>Dashboard - Admin</title>
-
-@section('style')
-    <style>
-        .nav.active {
-            background-color: rgb(22, 163, 74);
-            color: #fff;
-        }
-    </style>
-@endsection
+@section('title', 'Dashboard')
+@section('subtitle', 'Manage the accounts, products and datasets')
 
 @section('content')
-    <section>
-        <p style="margin-top: 0; margin-bottom: 0; font-size: 30px; font-family: 'Brush Script MT', cursive;">Welcome back, {{ Auth::user()->first_name }}!</p>
-        <br><br>
-        <p style="margin-top: 0; margin-bottom: 0; font-size: 30px; font-weight: bold;">Dashboard</p>
-        <p style="font-size: 17px; font-weight: normal; color: #666; margin-top: 1%;">Manage database and datasets</p>
-        
-        <div class="card-container" style="margin-bottom: 0;">
-            <div class="card" style="padding: 0;">
-                <h2>Database</h2>
+    <div class="stats">
+        @foreach ([
+            ['shield', $halalTotal, 'Halal ingredient records', 'admin.dataset-halal'],
+            ['tag', $ecodeTotal, 'E-codes', 'admin.dataset-ecode'],
+            ['brief', $itemTotal, 'Market items', 'admin.dataset-items'],
+            ['star', $reviewTotal, 'Customer reviews', 'admin.dataset-reviews'],
+        ] as [$icon, $number, $label, $link])
+            <div class="card stat">
+                <a href="{{ route($link) }}" aria-label="Manage {{ $label }}">Manage</a>
+                <span class="tile"><x-bi.icon :name="$icon" /></span>
+                <h2>{{ number_format($number) }}</h2>
+                <span class="muted">{{ $label }}</span>
             </div>
+        @endforeach
+    </div>
+
+    <div class="stack">
+        <div class="columns">
+            <section class="card">
+                <div class="card-head">
+                    <h2>Users ({{ $userTotal }})</h2>
+                    <a href="{{ route('admin.database-user') }}">Manage<x-bi.icon name="go" /></a>
+                </div>
+                <dl class="card-body pairs">
+                    <div><dt>Distributors</dt><dd>{{ $userRoles['distributor'] ?? 0 }}</dd></div>
+                    <div><dt>Halal officers</dt><dd>{{ $userRoles['staff'] ?? 0 }}</dd></div>
+                    <div><dt>Admins</dt><dd>{{ $userRoles['admin'] ?? 0 }}</dd></div>
+                </dl>
+            </section>
+
+            <section class="card">
+                <div class="card-head">
+                    <h2>Products ({{ $productTotal }})</h2>
+                    <a href="{{ route('admin.database-product') }}">Manage<x-bi.icon name="go" /></a>
+                </div>
+                <div class="card-body">
+                    @if ($productStatus->isEmpty())
+                        <p class="muted">No products yet.</p>
+                    @else
+                        <div class="split">
+                            @foreach ($productStatus as $status => $count)
+                                <i class="{{ ['Approved' => 'green', 'Doubtful' => 'orange', 'Verifying' => 'orange', 'Rejected' => 'red'][$status] ?? '' }}" style="width: {{ $count / $productTotal * 100 }}%"></i>
+                            @endforeach
+                        </div>
+                        <dl class="pairs">
+                            @foreach ($productStatus as $status => $count)
+                                <div><dt><x-bi.badge :status="$status" /></dt><dd>{{ $count }}</dd></div>
+                            @endforeach
+                        </dl>
+                    @endif
+                </div>
+            </section>
         </div>
 
-        <div class="card-container">
-            <div class="card" style="background-color: #F9F9F9; margin-top: 1%;">
-                <h2>{{ $userTotal }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">Total user registered</p>
+        <section class="card">
+            <div class="card-head">
+                <h2>Latest products</h2>
+                <a href="{{ route('admin.database-product') }}">View All<x-bi.icon name="go" /></a>
             </div>
-            <div class="card" style="background-color: #F9F9F9; margin-top: 1%;">
-                <h2>{{ $productTotal }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">Total product uploaded</p>
-            </div>
-        </div>
-
-        <div class="card-container" style="margin-bottom: 0;">
-            <div class="card" style="padding: 0;">
-                <h2>Dataset</h2>
-            </div>
-        </div>
-
-        <div class="card-container" style="margin-bottom: 0;">
-            <div class="card" style="background-color: #F9F9F9; margin-top: 1%;">
-                <h2>{{ $halalTotal }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">Halal dataset</p>
-            </div>
-            <div class="card" style="background-color: #F9F9F9; margin-top: 1%;">
-                <h2>{{ $ecodeTotal }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">Ecode dataset</p>
-            </div>
-        </div>
-        <div class="card-container">
-            <div class="card" style="background-color: #F9F9F9;">
-                <h2>{{ $itemTotal }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">Item dataset</p>
-            </div>
-            <div class="card" style="background-color: #F9F9F9;">
-                <h2>{{ $reviewTotal }}</h2>
-                <p style="color: #6B7C76; font-size: 17px;">Review dataset</p>
-            </div>
-        </div>
-    </section>
+            @forelse ($latestProducts as $product)
+                <div class="row">
+                    <div>
+                        <b>{{ $product->product_name }}</b>
+                        <small>{{ $product->category ?? 'No category' }} &middot; {{ $product->created_at->timezone('Asia/Kuala_Lumpur')->format('d/m/Y H:i') }}</small>
+                    </div>
+                    <x-bi.badge :status="$product->status" />
+                </div>
+            @empty
+                <p class="empty">No products yet.</p>
+            @endforelse
+        </section>
+    </div>
 @endsection

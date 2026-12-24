@@ -1,100 +1,68 @@
 @extends('layout.layoutAdmin')
 
-<title>User Database</title>
-
-@section('style')
-    <style>
-        .nav.active {
-            background-color: rgb(22, 163, 74);
-            color: #fff;
-        }
-    </style>
+@section('title', 'Users')
+@section('subtitle', 'Manage halal officer and distributor accounts')
+@section('action')
+    <x-bi.search label="Search name, email or company" />
 @endsection
 
 @section('content')
-    <section>
-        <p style="margin-top: 0; margin-bottom: 0; font-size: 30px; font-weight: bold;">User Table</p>
-        <p style="font-size: 17px; font-weight: normal; color: #666; margin-top: 1%;">Manage staff and distributor accounts</p>
-        @if (session('status'))
-            <p role="status" style="color: #16994a;">{{ session('status') }}</p>
-        @endif
-        
-        <div class="card-container" style="margin-bottom: 0;">
-            <div class="card" style="padding: 0;">
-                <h2>Staff ({{ $staffCount }} Users)</h2>
+    <div class="stack">
+        <section class="card">
+            <div class="card-head">
+                <h2>Halal officers</h2>
+                <span class="badge grey">{{ $staffTable->count() }} accounts</span>
             </div>
-        </div>
-
-        <div class="card-container">
-            <div class="card" style="margin-top: 1%; overflow-x: auto; max-height: 400px;">
-                <table>
-                    <tr>
-                        <th>ID</th>
-                        <th>First Name</th>
-                        <th>Last Name</th>
-                        <th>Email</th>
-                        <th>Phone Num.</th>
-                        <th>Company Name</th>
-                        <th>Company Address</th>
-                        <th>BRN</th>
-                        <th>Approved</th>
-                        <th>Rejected</th>
-                        <th>Action</th>
-                    </tr>
-                    @foreach($staffTable as $user)
-                    <tr>
-                        <td>{{ $user->id }}</td>
-                        <td>{{ $user->first_name }}</td>
-                        <td>{{ $user->last_name }}</td>
-                        <td>{{ $user->email }}</td>
-                        <td>{{ $user->phone_number }}</td>
-                        <td>{{ $user->company_name }}</td>
-                        <td>{{ $user->company_address }}</td>
-                        <td>{{ $user->business_reg }}</td>
-                        <td>{{ $user->approved_products }}</td>
-                        <td>{{ $user->rejected_products }}</td>
-                        <td><a class="edit-button" href="{{ route('admin.database-user.edit', $user) }}">Edit</a></td>
-                    </tr>
+            @if ($staffTable->isEmpty())
+                <p class="empty">No accounts found.</p>
+            @else
+                <div class="table-wrap"><table>
+                    <tr><th>Name</th><th>Company</th><th>Phone</th><th>Approved</th><th>Rejected</th><th></th></tr>
+                    @foreach ($staffTable as $user)
+                        <tr>
+                            <td>
+                                <span class="person">
+                                    <i>{{ mb_strtoupper(mb_substr($user->first_name, 0, 1).mb_substr($user->last_name, 0, 1)) }}</i>
+                                    <span>{{ $user->first_name }} {{ $user->last_name }}<small>{{ $user->email }}</small></span>
+                                </span>
+                            </td>
+                            <td>{{ $user->company_name ?? '-' }}</td>
+                            <td class="nowrap">{{ $user->phone_number ?? '-' }}</td>
+                            <td>{{ $user->approved_products }}</td>
+                            <td>{{ $user->rejected_products }}</td>
+                            <td class="end"><a class="button line table" href="{{ route('admin.database-user.edit', $user) }}"><x-bi.icon name="edit" />Edit</a></td>
+                        </tr>
                     @endforeach
-                </table>
-            </div>
-        </div>
+                </table></div>
+            @endif
+        </section>
 
-        <div class="card-container" style="margin-bottom: 0;">
-            <div class="card" style="padding: 0;">
-                <h2>Distributor ({{ $distributorCount }} Users)</h2>
+        <section class="card">
+            <div class="card-head">
+                <h2>Distributors</h2>
+                <span class="badge grey">{{ $distributorTable->count() }} accounts</span>
             </div>
-        </div>
-
-        <div class="card-container">
-            <div class="card" style="margin-top: 1%; overflow-x: auto; max-height: 400px;">
-                <table>
-                    <tr>
-                        <th>ID</th>
-                        <th>First Name</th>
-                        <th>Last Name</th>
-                        <th>Email</th>
-                        <th>Phone Num.</th>
-                        <th>Company Name</th>
-                        <th>Company Address</th>
-                        <th>BRN</th>
-                        <th>Action</th>
-                    </tr>
-                    @foreach($distributorTable as $user)
-                    <tr>
-                        <td>{{ $user->id }}</td>
-                        <td>{{ $user->first_name }}</td>
-                        <td>{{ $user->last_name }}</td>
-                        <td>{{ $user->email }}</td>
-                        <td>{{ $user->phone_number }}</td>
-                        <td>{{ $user->company_name }}</td>
-                        <td>{{ $user->company_address }}</td>
-                        <td>{{ $user->business_reg }}</td>
-                        <td><a class="edit-button" href="{{ route('admin.database-user.edit', $user) }}">Edit</a></td>
-                    </tr>
+            @if ($distributorTable->isEmpty())
+                <p class="empty">No accounts found.</p>
+            @else
+                <div class="table-wrap"><table>
+                    <tr><th>Name</th><th>Company</th><th>Phone</th><th>Business Reg. No.</th><th></th></tr>
+                    @foreach ($distributorTable as $user)
+                        <tr>
+                            <td>
+                                <span class="person">
+                                    <i>{{ mb_strtoupper(mb_substr($user->first_name, 0, 1).mb_substr($user->last_name, 0, 1)) }}</i>
+                                    <span>{{ $user->first_name }} {{ $user->last_name }}<small>{{ $user->email }}</small></span>
+                                </span>
+                            </td>
+                            <td>{{ $user->company_name ?? '-' }}</td>
+                            <td class="nowrap">{{ $user->phone_number ?? '-' }}</td>
+                            <td>{{ $user->business_reg ?? '-' }}</td>
+                            <td class="end"><a class="button line table" href="{{ route('admin.database-user.edit', $user) }}"><x-bi.icon name="edit" />Edit</a></td>
+                        </tr>
                     @endforeach
-                </table>
-            </div>
-        </div>
-    </section>
+                </table></div>
+            @endif
+        </section>
+    </div>
 @endsection

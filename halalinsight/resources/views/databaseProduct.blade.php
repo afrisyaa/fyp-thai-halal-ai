@@ -1,59 +1,34 @@
 @extends('layout.layoutAdmin')
 
-<title>Product Database</title>
-
-@section('style')
-    <style>
-        .nav.active {
-            background-color: rgb(22, 163, 74);
-            color: #fff;
-        }
-    </style>
+@section('title', 'Products')
+@section('subtitle', 'Manage the products uploaded by distributors')
+@section('action')
+    <x-bi.search label="Search product or category" />
 @endsection
 
 @section('content')
-    <section>
-        <p style="margin-top: 0; margin-bottom: 0; font-size: 30px; font-weight: bold;">Product Table</p>
-        <p style="font-size: 17px; font-weight: normal; color: #666; margin-top: 1%;">Manage uploaded products</p>
-        @if (session('status'))
-            <p role="status" style="color: #16994a;">{{ session('status') }}</p>
-        @endif
-
-        <div class="card-container">
-            <div class="card" style="margin-top: 1%; overflow-x: auto; max-height: 800px;">
-                <table>
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Category</th>
-                        <th>Ingredients</th>
-                        <th>Dist. ID</th>
-                        <th>Rev. ID</th>
-                        <th>Date Submitted</th>
-                        <th>Last Updated</th>
-                        <th>Status</th>
-                        <th>Note</th>
-                        <th>Action</th>
-                    </tr>
-                    @foreach($productTable as $product)
-                    <tr>
-                        <td>{{ $product->product_id }}</td>
-                        <td>{{ $product->product_name }}</td>
-                        <td>{{ $product->category }}</td>
-                        <td>
-                            <a href="{{ route('admin.database-product.image', ['product' => $product, 'v' => sha1($product->ingredient_image)]) }}" target="_blank" rel="noopener">{{ $product->product_name }} ingredient image</a>
-                        </td>
-                        <td>{{ $product->user_id }}</td>
-                        <td>{{ $product->reviewer_id }}</td>
-                        <td>{{ $product->created_at }}</td>
-                        <td>{{ $product->updated_at }}</td>
-                        <td>{{ $product->status }}</td>
-                        <td>{{ $product->note }}</td>
-                        <td><a class="edit-button" href="{{ route('admin.database-product.edit', $product) }}">Edit</a></td>
-                    </tr>
-                    @endforeach
-                </table>
-            </div>
+    <section class="card">
+        <div class="card-head">
+            <h2>All products</h2>
+            <span class="badge grey">{{ $productTable->total() }} products</span>
         </div>
+        @if ($productTable->isEmpty())
+            <p class="empty">No products found.</p>
+        @else
+            <div class="table-wrap"><table>
+                <tr><th>Product</th><th>Category</th><th>Label</th><th>Submitted</th><th>Status</th><th></th></tr>
+                @foreach ($productTable as $product)
+                    <tr>
+                        <td>{{ $product->product_name }}<small>ID {{ $product->product_id }} &middot; {{ $product->user?->first_name }} {{ $product->user?->last_name }}</small></td>
+                        <td>{{ $product->category ?? '-' }}</td>
+                        <td class="nowrap"><a href="{{ route('admin.database-product.image', ['product' => $product, 'v' => sha1($product->ingredient_image)]) }}" target="_blank" rel="noopener" aria-label="{{ $product->product_name }} ingredient image">View label</a></td>
+                        <td class="nowrap">{{ $product->created_at->timezone('Asia/Kuala_Lumpur')->format('d/m/Y') }}</td>
+                        <td><x-bi.badge :status="$product->status" /></td>
+                        <td class="end"><a class="button line table" href="{{ route('admin.database-product.edit', $product) }}"><x-bi.icon name="edit" />Edit</a></td>
+                    </tr>
+                @endforeach
+            </table></div>
+            <x-bi.pager :rows="$productTable" />
+        @endif
     </section>
 @endsection

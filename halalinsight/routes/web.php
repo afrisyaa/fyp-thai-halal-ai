@@ -30,12 +30,22 @@ Route::get('register', function () {
 Route::post('register', [RegisterController::class, 'store'])->name('register.store');
 
 Route::prefix('admin')->group(function () {
+    // dataset tables: 50 rows a page, ?q= searches the given columns
+    $searchTable = fn (Request $request, string $table, array $columns, string $order) => DB::table($table)
+        ->when($request->query('q'), fn ($query, $q) => $query->whereAny($columns, 'like', "%$q%"))
+        ->orderBy($order)
+        ->paginate(50)
+        ->withQueryString();
+
     Route::get('dashboard', function (Request $request) {
         abort_unless($request->user()->status === 'admin', 403);
 
         return view('adminDashboard', [
-            'userTotal' => User::all()->count(),
-            'productTotal' => Product::all()->count(),
+            'userTotal' => User::count(),
+            'userRoles' => User::toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+            'productTotal' => Product::count(),
+            'productStatus' => Product::toBase()->selectRaw('status, count(*) as total')->groupBy('status')->orderBy('status')->pluck('total', 'status'),
+            'latestProducts' => Product::orderByDesc('created_at')->orderByDesc('product_id')->take(4)->get(),
             'ecodeTotal' => DB::table('ecodes')->count(),
             'halalTotal' => DB::table('halal')->count(),
             'itemTotal' => DB::table('items')->count(),
@@ -46,11 +56,13 @@ Route::prefix('admin')->group(function () {
     Route::get('database-user', function (Request $request) {
         abort_unless($request->user()->status === 'admin', 403);
 
+        $users = User::whereAny(['first_name', 'last_name', 'email', 'company_name'], 'like', '%'.$request->query('q').'%')
+            ->orderBy('id')
+            ->get();
+
         return view('databaseUser', [
-            'staffTable' => User::all()->where('status', 'staff'),
-            'distributorTable' => User::all()->where('status', 'distributor'),
-            'staffCount' => User::all()->where('status', 'staff')->count(),
-            'distributorCount' => User::all()->where('status', 'distributor')->count(),
+            'staffTable' => $users->where('status', 'staff'),
+            'distributorTable' => $users->where('status', 'distributor'),
         ]);
     })->middleware('auth')->name('admin.database-user');
 
@@ -68,7 +80,12 @@ Route::prefix('admin')->group(function () {
         abort_unless($request->user()->status === 'admin', 403);
 
         return view('databaseProduct', [
-            'productTable' => Product::all(),
+            'productTable' => Product::with('user')
+                ->where(fn ($query) => $query->where('product_name', 'like', '%'.$request->query('q').'%')
+                    ->orWhere('category', 'like', '%'.$request->query('q').'%'))
+                ->orderByDesc('product_id')
+                ->paginate(50)
+                ->withQueryString(),
         ]);
     })->middleware('auth')->name('admin.database-product');
 
@@ -85,44 +102,44 @@ Route::prefix('admin')->group(function () {
         ->middleware('auth')
         ->name('admin.database-product.edit.delete');
 
-    Route::get('dataset-halal', function (Request $request) {
+    Route::get('dataset-halal', function (Request $request) use ($searchTable) {
         abort_unless($request->user()->status === 'admin', 403);
 
         return view('datasetHalal', [
-            'halal' => DB::table('halal')->orderBy('id')->get(),
+            'halal' => $searchTable($request, 'halal', ['name'], 'id'),
         ]);
     })->middleware('auth')->name('admin.dataset-halal');
     Route::post('dataset-halal', [AdminHalalController::class, 'import'])
         ->middleware('auth')
         ->name('admin.dataset-halal.import');
 
-    Route::get('dataset-ecode', function (Request $request) {
+    Route::get('dataset-ecode', function (Request $request) use ($searchTable) {
         abort_unless($request->user()->status === 'admin', 403);
 
         return view('datasetEcode', [
-            'ecodes' => DB::table('ecodes')->get(),
+            'ecodes' => $searchTable($request, 'ecodes', ['ecode', 'name'], 'ecode'),
         ]);
     })->middleware('auth')->name('admin.dataset-ecode');
     Route::post('dataset-ecode', [AdminEcodeController::class, 'import'])
         ->middleware('auth')
         ->name('admin.dataset-ecode.import');
 
-    Route::get('dataset-items', function (Request $request) {
+    Route::get('dataset-items', function (Request $request) use ($searchTable) {
         abort_unless($request->user()->status === 'admin', 403);
 
         return view('datasetItem', [
-            'items' => DB::table('items')->get(),
+            'items' => $searchTable($request, 'items', ['product_title', 'brand_name', 'category_path'], 'id'),
         ]);
     })->middleware('auth')->name('admin.dataset-items');
     Route::post('dataset-items', [AdminItemController::class, 'import'])
         ->middleware('auth')
         ->name('admin.dataset-items.import');
 
-    Route::get('dataset-reviews', function (Request $request) {
+    Route::get('dataset-reviews', function (Request $request) use ($searchTable) {
         abort_unless($request->user()->status === 'admin', 403);
 
         return view('datasetReview', [
-            'reviews' => DB::table('reviews')->get(),
+            'reviews' => $searchTable($request, 'reviews', ['review_content', 'category'], 'id'),
         ]);
     })->middleware('auth')->name('admin.dataset-reviews');
     Route::post('dataset-reviews', [AdminReviewController::class, 'import'])
