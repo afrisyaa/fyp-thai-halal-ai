@@ -48,15 +48,15 @@ class AdminPagesTest extends TestCase
         }
     }
 
-    public function test_long_dataset_is_split_into_pages_and_can_be_searched(): void
+    public function test_long_dataset_loads_in_parts_and_can_be_searched(): void
     {
         for ($i = 1; $i <= 60; $i++) {
             DB::table('ecodes')->insert(['ecode' => sprintf('E%03d', $i), 'name' => $i === 55 ? 'Carmine' : "Name $i", 'status' => $i === 55 ? 'haram' : 'halal']);
         }
         $this->actingAs(User::factory()->create(['status' => 'admin']));
 
-        $this->get(route('admin.dataset-ecode'))->assertSee('E050')->assertDontSee('E051')->assertSee('1-50 of 60');
-        $this->get(route('admin.dataset-ecode', ['page' => 2]))->assertSee('E051')->assertDontSee('E050');
+        $this->get(route('admin.dataset-ecode'))->assertSee('E050')->assertDontSee('E051')->assertSee('Showing 50 of 60')->assertSee('page=2');
+        $this->get(route('admin.dataset-ecode', ['page' => 2]))->assertSee('E051')->assertDontSee('E050')->assertSee('data-next=""', false);
         $this->get(route('admin.dataset-ecode', ['q' => 'carmine']))->assertSee('E055')->assertSee('Non-halal')->assertDontSee('E054');
         $this->get(route('admin.dataset-ecode', ['q' => 'nothing like this']))->assertSee('No records found.');
     }

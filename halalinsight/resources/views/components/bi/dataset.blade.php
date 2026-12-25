@@ -9,8 +9,11 @@
         @if ($rows->isEmpty())
             <p class="empty">No records found.</p>
         @else
-            <div class="table-wrap"><table>{{ $slot }}</table></div>
-            <x-bi.pager :rows="$rows" />
+            {{-- the table scrolls inside this box, the next 50 rows load near the bottom --}}
+            <div class="table-wrap scroll" id="rows" data-next="{{ $rows->nextPageUrl() }}" data-total="{{ $rows->total() }}" tabindex="0" role="region" aria-label="{{ $title }}">
+                <table>{{ $slot }}</table>
+            </div>
+            <p class="pager small" id="rows-count" role="status">Showing {{ number_format($rows->lastItem()) }} of {{ number_format($rows->total()) }}</p>
         @endif
     </section>
 
@@ -29,3 +32,39 @@
         </form>
     </section>
 </div>
+
+<script>
+    (() => {
+        const box = document.getElementById('rows');
+        if (!box) return;
+        const body = box.querySelector('tbody');
+        const count = document.getElementById('rows-count');
+        const total = Number(box.dataset.total);
+        let next = box.dataset.next;
+        let loading = false;
+
+        const loadMore = async () => {
+            if (loading || !next || box.scrollTop + box.clientHeight < box.scrollHeight - 600) return;
+            loading = true;
+            try {
+                // only the path is used, so it also works when the site is opened from another address
+                const url = new URL(next, location.href);
+                const response = await fetch(url.pathname + url.search);
+                if (!response.ok) throw new Error(response.status);
+                const page = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('rows');
+                // skip the heading row
+                body.append(...[...page.querySelectorAll('tr')].slice(1));
+                next = page.dataset.next;
+                count.textContent = `Showing ${(body.rows.length - 1).toLocaleString('en')} of ${total.toLocaleString('en')}`;
+                loading = false;
+                loadMore();
+            } catch {
+                loading = false;
+                count.textContent = 'Could not load more records. Scroll again to retry.';
+            }
+        };
+
+        box.addEventListener('scroll', loadMore);
+        loadMore();
+    })();
+</script>

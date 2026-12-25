@@ -30,7 +30,7 @@ Route::get('register', function () {
 Route::post('register', [RegisterController::class, 'store'])->name('register.store');
 
 Route::prefix('admin')->group(function () {
-    // dataset tables: 50 rows a page, ?q= searches the given columns
+    // dataset tables: 50 rows at a time (more load on scroll), ?q= searches the given columns
     $searchTable = fn (Request $request, string $table, array $columns, string $order) => DB::table($table)
         ->when($request->query('q'), fn ($query, $q) => $query->whereAny($columns, 'like', "%$q%"))
         ->orderBy($order)
