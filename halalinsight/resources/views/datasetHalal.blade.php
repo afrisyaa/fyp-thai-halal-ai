@@ -11,7 +11,7 @@
         <tr><th>ID</th><th>Name</th><th>Label</th></tr>
         @foreach ($halal as $row)
             <tr>
-                <td>{{ $row->id }}</td>
+                <td style="padding: 1rem;">{{ $row->id }}</td>
                 <td>{{ $row->name }}</td>
                 <td><x-bi.badge :status="$row->label === 'haram' ? 'Non-halal' : $row->label" /></td>
             </tr>
