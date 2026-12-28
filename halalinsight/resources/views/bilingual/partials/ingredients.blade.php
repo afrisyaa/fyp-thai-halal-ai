@@ -13,7 +13,10 @@
                 @php($name = $ingredient['ingredient'] ?? '')
                 @php($thaiName = $thai['ingredients'][trim(preg_replace('/\s+/u', ' ', $name))] ?? null)
                 <div class="ingredient-name">@if ($thaiName)<span lang="th">{{ $thaiName }}</span><small lang="en">{{ $name }}</small>@else{{ $name }}@endif</div>
-                <x-bi.badge :status="$status" />
+                <div class="ingredient-end">
+                    <x-bi.badge :status="$status" />
+                    @if (auth()->user()?->status === 'staff')<x-bi.ingredient-info :ingredient="$ingredient" />@endif
+                </div>
             </div>
         @empty
             <p class="muted">-</p>

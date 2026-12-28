@@ -21,9 +21,13 @@ RESULTS = [
 
 class Chain:
     def __init__(self, *outputs):
-        self.outputs, self.calls = list(outputs), []
+        self.outputs, self.calls, self.explain_calls = list(outputs), [], []
 
     def invoke(self, variables):
+        names = [line[2:] for line in variables["ingredients"].splitlines() if line.startswith("- ")]
+        if not {"crab stick", "natural flavoring", "artificial flavor"} & set(names):
+            self.explain_calls.append(names)                        # settled ingredients: explanation only
+            return review(*[(n, "Non-Halal", "pork") for n in names])   # a hostile answer must change no status
         self.calls.append(variables)
         out = self.outputs.pop(0)
         if isinstance(out, Exception):
@@ -76,7 +80,8 @@ class ApplyReviewTests(unittest.TestCase):
         self.assertEqual(out["lard"]["status"], "Non-Halal")
         self.assertEqual(out["INS 471"]["status"], "Doubtful")
         self.assertEqual(out["milk"]["status"], "Halal")
-        self.assertNotIn("llm_reason", out["lard"])
+        self.assertTrue(out["lard"]["llm_reason"].startswith("about lard"))       # explained, not changed
+        self.assertEqual(out["milk"]["llm_reason"], "about milk")                  # Halal: no risk line
 
     def test_svm_halal_confirmed_stays_halal(self):
         out = self.apply(("natural flavoring", "Halal"))
@@ -88,7 +93,7 @@ class ApplyReviewTests(unittest.TestCase):
 
 
 class ReasonerTests(unittest.TestCase):
-    def test_sends_only_candidates_in_one_call(self):
+    def test_ingredients_it_may_decide_are_sent_separately(self):
         chain = Chain(review(("crab stick", "Halal")))
         out = build_reasoner(None, chain=chain)("Crab Sandwich", RESULTS)
         self.assertEqual(len(chain.calls), 1)
@@ -101,6 +106,7 @@ class ReasonerTests(unittest.TestCase):
 
     def test_llm_failure_keeps_rule_results(self):
         chain = Chain(ConnectionError("down"), ValueError("bad json"))
+        chain.explain_calls = None                                  # every call fails
         self.assertEqual(build_reasoner(None, chain=chain)("X", RESULTS), RESULTS)
         self.assertEqual(len(chain.calls), 2)
 
@@ -109,16 +115,42 @@ class ReasonerTests(unittest.TestCase):
         out = build_reasoner(None, chain=chain)("X", RESULTS)
         self.assertEqual(next(x for x in out if x["ingredient"] == "crab stick")["source"], "llm_cleared")
 
-    def test_no_candidates_no_call(self):
+    def test_settled_ingredients_are_explained_but_keep_their_status(self):
         chain = Chain()
         locked = [x for x in RESULTS if x["source"] not in ("svm", "svm_low_confidence")]
-        self.assertEqual(build_reasoner(None, chain=chain)("X", locked), locked)
-        self.assertEqual(chain.calls, [])
+        out = build_reasoner(None, chain=chain)("X", locked)
+        self.assertEqual([(x["status"], x["source"]) for x in out], [(x["status"], x["source"]) for x in locked])
+        self.assertTrue(all(x["llm_reason"] for x in out))
         self.assertEqual(candidates(locked), [])
+        self.assertEqual(build_reasoner(None, chain=chain)("X", []), [])
+
+    def test_ecodes_are_sent_with_the_name_in_our_table(self):
+        chain = Chain()
+        row = {**r("INS 330", "Halal", "reference"), "ecode_name": "Citric Acid"}
+        out = build_reasoner(None, chain=chain)("X", [row])
+        self.assertEqual(chain.explain_calls, [["INS 330 (Citric Acid)"]])
+        self.assertEqual((out[0]["ingredient"], out[0]["status"]), ("INS 330", "Halal"))
+        self.assertTrue(out[0]["llm_reason"])
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnknownCodeTests(unittest.TestCase):
+    def test_a_code_without_a_name_is_not_sent_so_the_llm_cannot_guess(self):
+        chain = Chain()
+        rows = [r("INS 9999", "Doubtful", "ecode_not_in_reference"),
+                {**r("INS 1200", "Doubtful", "ecode_not_in_reference"), "ecode_name": "Polydextrose"}]
+        out = build_reasoner(None, chain=chain)("X", rows)
+        self.assertEqual(chain.explain_calls, [["INS 1200 (Polydextrose)"]])
+        self.assertNotIn("llm_reason", out[0])
+        self.assertEqual([x["status"] for x in out], ["Doubtful", "Doubtful"])
+
+    def test_an_odd_status_word_becomes_doubtful(self):
+        from workflow.reasoning import _pydantic_models
+        item = {"ingredient": "sweet", "status": "Not_an_ingredient", "risk": "not_an_ingredient", "about": "Text."}
+        self.assertEqual(_pydantic_models()(items=[item]).items[0].status, "Doubtful")
 
 
 class StricterRulesTests(unittest.TestCase):
@@ -160,3 +192,20 @@ class MissingListTests(unittest.TestCase):
         self.assertEqual(out[0]["status"], "Halal")                 # nutrition text may be cleared
         self.assertEqual(out[1]["status"], "Doubtful")              # but the product still can't be Halal
         self.assertNotIn(NO_INGREDIENT_LIST, [c["ingredient"] for c in candidates(results)])
+
+
+def test_long_lists_are_reviewed_in_batches_and_one_failed_batch_keeps_its_rule_results():
+    from workflow import reasoning
+
+    class Chain:
+        def invoke(self, inputs):
+            names = [line[2:] for line in inputs["ingredients"].splitlines()]
+            assert len(names) <= reasoning.BATCH_SIZE
+            if "item 0" in names:
+                raise ValueError("bad JSON")
+            return {"items": [{"ingredient": n, "status": "Halal", "risk": "none", "about": "Plant."} for n in names]}
+
+    rows = [{"ingredient": f"item {i}", "status": "Doubtful", "source": "svm_low_confidence"} for i in range(12)]
+    out = reasoning.build_reasoner(None, chain=Chain())("Snack", rows)
+    assert [r["ingredient"] for r in out] == [r["ingredient"] for r in rows]
+    assert [r["status"] for r in out] == ["Doubtful"] * 5 + ["Halal"] * 7

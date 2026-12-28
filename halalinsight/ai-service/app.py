@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 from typing import List, Optional
@@ -8,12 +9,14 @@ from pydantic import BaseModel
 from config import get_settings
 from workflow import adapters
 from workflow.product_th import english_name, translate_names, translate_product
+from workflow.reasoning import build_reasoner
 from workflow.recommendation import build_recommender
 from workflow.recommendation_th import translate_recommendation
 from workflow.status import aggregate_status
 
 
 app = FastAPI(title="Thai Halal AI Service")
+logger = logging.getLogger(__name__)
 
 
 class AnalyzeRequest(BaseModel):
@@ -42,6 +45,18 @@ class TranslateProductRequest(BaseModel):
 
 class TranslateNamesRequest(BaseModel):
     names: List[str]
+
+
+def review_ingredients(product_name: str, results: list, settings) -> list:
+    """LLM review of the ingredients the rules and the SVM could not settle (workflow/reasoning.py).
+    If the LLM is not available, the rule-based results are kept."""
+    if not settings.reasoning_enabled:
+        return results
+    try:
+        return build_reasoner(settings)(product_name, results)
+    except Exception:
+        logger.exception("Ingredient review unavailable; keeping rule-based results")
+        return results
 
 
 def run_market_analysis(
@@ -90,7 +105,7 @@ def analyze(request: AnalyzeRequest):
 
         raw_text = ocr(str(image_path))
         translated_text, ingredients = process_text(raw_text, request.product_name)
-        ingredient_results = classify(ingredients)
+        ingredient_results = review_ingredients(request.product_name, classify(ingredients), settings)
         assessed_status = aggregate_status(ingredient_results)
 
         category = request.category

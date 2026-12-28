@@ -11,6 +11,7 @@
     'x' => '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
     'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     'warn' => '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5M12 16v.1"/>',
+    'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/>',
     'list' => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h6"/>',
     'docs' => '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 14l2 2 4-4"/>',
     'back' => '<path d="M20 12H4M10 6l-6 6 6 6"/>',

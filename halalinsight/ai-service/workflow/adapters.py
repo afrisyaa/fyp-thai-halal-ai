@@ -1,6 +1,7 @@
 """Thin adapters around YOUR existing modules (ocr_test, halal_svm, category_svm, market_analysis1).
 Imports are lazy because halal_svm / category_svm train their SVMs at import time.
 """
+import csv
 import math
 import re
 from pathlib import Path
@@ -100,6 +101,14 @@ def _reference_candidates(ingredient: str) -> List[str]:
     return cands
 
 
+def load_ecode_names() -> Dict[str, str]:
+    """Names of common codes that are NOT in ecodes.csv. A name only: these codes stay Doubtful. The AI review needs
+    it, because the LLM guessed wrong names (it called INS 1200 "xanthan gum")."""
+    path = Path(__file__).resolve().parent.parent / "reference" / "ecode_names.csv"
+    with open(path, encoding="utf-8", newline="") as f:
+        return {row["ecode"].lower(): row["name"] for row in csv.DictReader(f)}
+
+
 def make_classifier(settings):
     """Order of evidence: E-code table -> unknown E/INS code (Doubtful) -> haram/doubtful keywords
     (reference/ingredient_reference.csv) -> known-halal list (reference/known_halal.csv)
@@ -117,6 +126,10 @@ def make_classifier(settings):
     analyzer = tfidf.build_analyzer()
     vocab = tfidf.vocabulary_
     reference = {str(k).strip().lower(): v for k, v in halal_svm.ecode_dict.items()}
+    table = getattr(halal_svm, "ecodes", None)
+    ecode_names = {} if table is None or "name" not in table else {
+        str(k).strip().lower(): str(v) for k, v in zip(table["ecode"], table["name"])}
+    other_names = load_ecode_names()
     threshold = settings.halal_confidence_threshold
     rules = load_rules(settings.ingredient_reference_path)
     known_halal = load_known_halal(settings.known_halal_path)
@@ -135,12 +148,15 @@ def make_classifier(settings):
                 return {**base, "ingredient": ingredient, "status": status, "source": f"{prefix}:{base['source']}"}
         for cand in _reference_candidates(ingredient):
             if cand in reference:
-                return {"ingredient": ingredient, "status": normalize_status(reference[cand]),
-                        "confidence": 100.0, "source": "reference"}
+                found = {"ingredient": ingredient, "status": normalize_status(reference[cand]),
+                         "confidence": 100.0, "source": "reference"}
+                return {**found, "ecode_name": ecode_names[cand]} if cand in ecode_names else found
         # decision B: a code missing from ecodes.csv is unknown evidence, never left to the SVM (which said Halal)
         if is_ecode(ingredient):
-            return {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 0.0,
-                    "source": "ecode_not_in_reference"}
+            found = {"ingredient": ingredient, "status": DOUBTFUL, "confidence": 0.0,
+                     "source": "ecode_not_in_reference"}
+            name = next((other_names[c] for c in _reference_candidates(ingredient) if c in other_names), None)
+            return {**found, "ecode_name": name} if name else found
         rule = match_reference(ingredient, rules)        # keyword reference beats the SVM
         if rule:
             return {"ingredient": ingredient, "status": rule.status, "confidence": 100.0,

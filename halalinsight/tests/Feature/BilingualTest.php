@@ -252,4 +252,24 @@ class BilingualTest extends TestCase
         $this->get(route('bi.staff.verification-queue'))->assertSee('>Thai tea</span>', false);
         $this->get(route('bi.staff.verification-queue.review', $product))->assertSee('Thai tea<small lang="th">ชาไทย</small>', false);
     }
+
+    public function test_only_the_officer_sees_why_the_ai_review_decided(): void
+    {
+        $owner = User::factory()->create(['status' => 'distributor']);
+        $product = $owner->products()->create(['product_name' => 'Chili dip', 'ingredient_image' => 'x.jpg', 'status' => 'Verifying',
+            'ingredient_results' => [['ingredient' => 'msg', 'status' => 'Halal', 'source' => 'llm_cleared', 'llm_reason' => 'Made by fermentation. Risk: unclear source. Check: Ask the maker.'],
+                ['ingredient' => 'sugar', 'status' => 'Halal', 'source' => 'known_halal:sugar'],
+                ['ingredient' => 'pork', 'status' => 'Doubtful', 'source' => 'outside_list:keyword:pork']]]);
+
+        $this->get(route('bi.lang', 'en'));
+        $this->actingAs(User::factory()->create(['status' => 'staff']))
+            ->get(route('bi.staff.verification-queue.review', $product))
+            ->assertSeeInOrder(['How it was checked', 'AI review', 'Made by fermentation.', 'Unclear source.', 'What to check', 'Ask the maker.'])
+            ->assertSee('Matched "sugar" in our list of known halal ingredients.')
+            ->assertSee('Found outside the ingredient list. Matched "pork" in our list of haram and doubtful words.');
+
+        $product->update(['status' => 'Doubtful']);
+        $this->actingAs($owner)->get(route('bi.distributor.analysis-history.review', $product))
+            ->assertOk()->assertSee('msg')->assertDontSee('Made by fermentation.')->assertDontSee('How it was checked');
+    }
 }
