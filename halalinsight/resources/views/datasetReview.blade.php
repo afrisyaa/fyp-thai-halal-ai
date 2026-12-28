@@ -11,7 +11,7 @@
         <tr><th>ID</th><th>Review</th><th>Rating</th><th>Likes</th><th>Category</th></tr>
         @foreach ($reviews as $row)
             <tr>
-                <td>{{ $row->id }}</td>
+                <td style="padding: 1rem;">{{ $row->id }}</td>
                 <td>{{ $row->review_content }}</td>
                 <td>{{ $row->rating }}</td>
                 <td>{{ $row->like_count }}</td>

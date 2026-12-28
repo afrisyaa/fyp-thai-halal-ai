@@ -11,6 +11,7 @@
         <tr><th>Product</th><th>Category</th><th>Rating</th><th>Reviews</th><th>Price</th></tr>
         @foreach ($items as $row)
             <tr>
+                <td style="padding: 1rem; width: 1%;">{{ $row->id }}</td>
                 <td>{{ $row->product_title }}<small>{{ $row->brand_name }} &middot; {{ $row->location }}</small>
                     <details class="small"><summary>Ingredients</summary>{{ $row->ingredients }}</details></td>
                 <td>{{ $row->category_path }}</td>
