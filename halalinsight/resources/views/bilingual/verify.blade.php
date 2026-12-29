@@ -22,6 +22,7 @@
                     <div><dt>{{ __('Company Name') }}</dt><dd>{{ $product->user->company_name }}</dd></div>
                     <div><dt>{{ __('Submitted By:') }}</dt><dd>{{ $product->user->first_name }} {{ $product->user->last_name }}</dd></div>
                     <div><dt>{{ __('Date Submitted') }}</dt><dd>{{ $product->created_at->format('d/m/Y') }}</dd></div>
+                    <div><dt>{{ __('Contact:') }}</dt><dd>{{ $product->user->phone_number }}<br>{{ $product->user->email }}</dd></div>
                 </dl>
             </section>
 

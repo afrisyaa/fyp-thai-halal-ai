@@ -13,7 +13,7 @@ def get_trend_score(category):
         # This prevents the whole system from crashing during import
         pytrends = TrendReq(
             hl='en-US',
-            tz=360,
+            tz=-480,
             timeout=(10, 25)
         )
 
